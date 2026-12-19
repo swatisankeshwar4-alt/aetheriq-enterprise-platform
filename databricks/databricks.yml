@@ -1,0 +1,28 @@
+# Databricks Asset Bundle (DABs) Starter Template
+# Update catalog, schema, and target workspace host ONLY after running workspace_preflight.py tomorrow.
+bundle:
+  name: aetheriq-enterprise-platform
+
+variables:
+  catalog:
+    description: Target Unity Catalog name (confirm after preflight inspection)
+    default: main
+  schema:
+    description: Target schema name
+    default: aetheriq_dev
+
+resources:
+  pipelines:
+    aetheriq_medallion_pipeline:
+      name: "[${bundle.target}] AetherIQ Medallion Pipeline"
+      catalog: ${var.catalog}
+      target: ${var.schema}
+      serverless: true
+      libraries:
+        - file:
+            path: ./pipelines/medallion_pipeline.py
+
+targets:
+  dev:
+    mode: development
+    default: true

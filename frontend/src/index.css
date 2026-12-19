@@ -1,0 +1,82 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    color: #0F172A;
+    background-color: #F4F7FC;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  }
+}
+
+/* Soft luminous enterprise canvas */
+.light-canvas-bg {
+  background-color: #F4F7FC;
+  background-image:
+    radial-gradient(58% 48% at 12% 8%, rgba(37, 99, 235, 0.09), transparent 65%),
+    radial-gradient(48% 44% at 88% 12%, rgba(124, 58, 237, 0.08), transparent 65%),
+    radial-gradient(45% 40% at 50% 95%, rgba(13, 148, 136, 0.07), transparent 70%);
+}
+
+/* Subtle architectural dot grid for hero & pipeline flow canvases */
+.dot-grid-bg {
+  background-image: radial-gradient(rgba(148, 163, 184, 0.28) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Pure white elevated SaaS card */
+.saas-card {
+  @apply rounded-2xl border border-slate-200/90 bg-white shadow-card;
+}
+
+.saas-card-hover {
+  @apply saas-card transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-cardHover;
+}
+
+/* Distinct luminous violet/blue surface for AI Copilot & Executive Briefs */
+.ai-surface {
+  @apply rounded-2xl border border-indigo-200/90 shadow-card;
+  background: linear-gradient(135deg, #FFFFFF 0%, #F5F7FF 52%, #EFF6FF 100%);
+}
+
+/* Smooth animated SVG flow dash */
+@keyframes flowDash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.animate-flow-dash {
+  stroke-dasharray: 6 6;
+  animation: flowDash 1.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-flow-dash {
+    animation: none;
+  }
+}
+
+/* Clean light scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.65);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.85);
+}

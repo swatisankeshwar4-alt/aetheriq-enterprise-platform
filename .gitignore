@@ -1,0 +1,27 @@
+# Dependencies & runtimes
+.tools/
+.venv/
+venv/
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Generated runtime data & artifacts
+data/
+*.zip
+*.log
+.DS_Store
+Thumbs.db
