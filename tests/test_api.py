@@ -31,7 +31,7 @@ class TestDE075ApiEndpoints(unittest.TestCase):
 
         health = self.client.get("/api/v1/health")
         self.assertEqual(health.status_code, 200)
-        self.assertEqual(len(health.json()["databricks_readiness"]), 9)
+        self.assertEqual(len(health.json()["databricks_readiness"]), 10)
 
     def test_fault_injection_trace_and_safe_approval_workflow(self) -> None:
         run_res = self.client.post("/api/v1/engineering/run", json={"scenario": "malformed_values"})

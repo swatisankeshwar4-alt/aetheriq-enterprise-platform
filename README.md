@@ -5,7 +5,8 @@
 
 ### Live Submission Links
 - **Live Databricks App**: [de075-contractpulse-swati](https://de075-contractpulse-swati-7474644116043573.aws.databricksapps.com) (`RUNNING` & `ACTIVE`)
-- **Published Lakeview AI/BI Dashboard (Color-Graded + Horizontal Inline Filters)**: [DE-075 ContractPulse Manufacturing BI](https://diggibyte.databricks.com/sql/dashboardsv3/01f1fb6ed5331e6088c4ce32392e3b04?o=7474644116043573)
+- **Published Lakeview AI/BI Dashboard #1 (Executive & Governance BI)**: [DE-075 ContractPulse Manufacturing BI](https://diggibyte.databricks.com/sql/dashboardsv3/01f1fb6ed5331e6088c4ce32392e3b04?o=7474644116043573)
+- **Published Lakeview AI/BI Dashboard #2 (Pipeline Health, DQ & Anomaly Triage)**: [DE-075 Pipeline Health, Data Quality & Anomaly Triage](https://diggibyte.databricks.com/sql/dashboardsv3/01f1fb85f9d21854958fd966401cac82?o=7474644116043573)
 - **Serverless Lakeflow SDP Pipeline**: [DE-075 ContractPulse Manufacturing Pipeline](https://diggibyte.databricks.com/pipelines/07b17061-5abc-4f81-a1e0-6dcdc283bfaf?o=7474644116043573) (`COMPLETED`, schema `swati_konnuri.de075_pipeline`)
 - **Lakeflow Orchestration Job**: [DE-075 ContractPulse E2E Orchestration](https://diggibyte.databricks.com/jobs/652763412711869?o=7474644116043573) (`SUCCESS`, Job `652763412711869`)
 - **Databricks Workspace Catalog**: [swati_konnuri](https://diggibyte.databricks.com/explore/data/swati_konnuri?o=7474644116043573) (`de075_bronze`, `de075_silver`, `de075_gold`, `de075_governance`, `de075_pipeline`)

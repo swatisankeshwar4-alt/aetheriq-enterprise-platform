@@ -14,5 +14,8 @@
     "quarantine_mes_contract_violations": 3,
     "silver_manufacturing_events": 180,
     "gold_plant_line_kpis": 24
-  }
+  },
+  "ops_dashboard_id": "01f1fb85f9d21854958fd966401cac82",
+  "ops_dashboard_name": "DE-075 Pipeline Health, Data Quality & Anomaly Triage",
+  "ops_dashboard_url": "https://diggibyte.databricks.com/sql/dashboardsv3/01f1fb85f9d21854958fd966401cac82?o=7474644116043573"
 }

@@ -459,6 +459,7 @@ def build_system_health(
     assets = _load_pipeline_assets()
     pipeline_url = assets.get("pipeline_url")
     job_url = assets.get("job_url")
+    ops_dashboard_url = assets.get("ops_dashboard_url")
     pipeline_id = assets.get("pipeline_id", "pending")
     job_id = assets.get("job_id", "pending")
 
@@ -493,9 +494,10 @@ def build_system_health(
         DatabricksReadinessItem(step=4, name="AI Gateway & SQL AI Functions", status="ready", detail=f"{settings.databricks_ai_model} ($40 cap) + ai_summarize verified"),
         DatabricksReadinessItem(step=5, name="Lakeflow SDP Pipeline Live", status="ready" if pipeline_url else "pending_workspace", detail=f"ID: {pipeline_id} • swati_konnuri.de075_pipeline", url=pipeline_url),
         DatabricksReadinessItem(step=6, name="Lakeflow Orchestration Job", status="ready" if job_url else "pending_workspace", detail=f"Job ID: {job_id} • Wraps SDP medallion pipeline", url=job_url),
-        DatabricksReadinessItem(step=7, name="AI/BI Lakeview Dashboard", status="ready", detail="Color-graded Executive & Governance BI (published)", url=_DASHBOARD_URL),
+        DatabricksReadinessItem(step=7, name="AI/BI Dashboard #1 — Executive BI", status="ready", detail="Color-graded Executive & Governance BI (horizontal filters)", url=_DASHBOARD_URL),
         DatabricksReadinessItem(step=8, name="Databricks App Running", status="ready", detail="de075-contractpulse-swati (RUNNING / ACTIVE)", url=_LIVE_APP_URL),
         DatabricksReadinessItem(step=9, name="Delta Tables & Volume Verified", status="ready", detail="MES JSON + ERP CSV in UC Volume & Delta tables live", url=_CATALOG_URL),
+        DatabricksReadinessItem(step=10, name="AI/BI Dashboard #2 — Pipeline & Anomaly Triage", status="ready" if ops_dashboard_url else "pending_workspace", detail="Lakeflow SDP throughput, SLA lag, ML scatter & audit log", url=ops_dashboard_url),
     ]
 
     return SystemHealthResponse(
