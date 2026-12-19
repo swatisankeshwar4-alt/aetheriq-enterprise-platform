@@ -1,0 +1,744 @@
+{
+  "datasets": [
+    {
+      "name": "ds_events",
+      "displayName": "Manufacturing Events (Silver)",
+      "queryLines": [
+        "SELECT event_date, plant_id, line_id, units_produced, defect_units, ",
+        "defect_rate_pct / 100.0 AS defect_rate_ratio, ",
+        "oee_pct / 100.0 AS oee_ratio, ",
+        "risk_score, value_at_risk_usd, freshness_lag_min, ",
+        "CASE WHEN erp_matched THEN 1.0 ELSE 0.0 END AS erp_matched_ratio, ",
+        "CASE WHEN is_anomaly THEN 1 ELSE 0 END AS anomaly_flag, status ",
+        "FROM vw_silver_events"
+      ]
+    },
+    {
+      "name": "ds_line_kpis",
+      "displayName": "Production Line KPIs (Gold)",
+      "queryLines": [
+        "SELECT line_id, event_count, total_units, total_defects, ",
+        "avg_defect_rate_pct, avg_oee_pct, avg_risk_score, ",
+        "total_value_at_risk_usd, erp_match_rate_pct, anomaly_count ",
+        "FROM plant_line_kpis_gold ORDER BY avg_risk_score DESC"
+      ]
+    },
+    {
+      "name": "ds_violations",
+      "displayName": "Contract Violations Quarantine",
+      "queryLines": [
+        "SELECT violation_id, record_id, contract_id, rule_id, severity, ",
+        "root_cause_category, line_id, plant_id, affected_records, approval_status, details ",
+        "FROM vw_quarantine_violations ORDER BY detected_at DESC"
+      ]
+    },
+    {
+      "name": "ds_recon",
+      "displayName": "MES vs ERP Reconciliation",
+      "queryLines": [
+        "SELECT work_order_id, plant_id, line_id, mes_units_produced, ",
+        "erp_planned_units, is_reconciled, variance_pct ",
+        "FROM vw_mes_erp_reconciliation ORDER BY ABS(variance_pct) DESC LIMIT 40"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "executive_overview",
+      "displayName": "Executive BI Overview",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "hdr_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## DE-075 ContractPulse \u2014 Manufacturing Data Contract BI"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "hdr_subtitle",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Live Lakehouse KPIs backed by **swati_konnuri** Delta tables (`de075_bronze`, `de075_silver`, `de075_gold`, `de075_governance`) \u2014 synthetic MES JSON + ERP CSV data."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_units",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_events",
+                  "fields": [
+                    {
+                      "name": "sum(units_produced)",
+                      "expression": "SUM(`units_produced`)"
+                    },
+                    {
+                      "name": "daily(event_date)",
+                      "expression": "DATE_TRUNC(\"DAY\", `event_date`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(units_produced)",
+                  "displayName": "Units Produced",
+                  "format": {
+                    "type": "number",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "period": {
+                  "fieldName": "daily(event_date)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Total Units Produced"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_oee",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_events",
+                  "fields": [
+                    {
+                      "name": "avg(oee_ratio)",
+                      "expression": "AVG(`oee_ratio`)"
+                    },
+                    {
+                      "name": "daily(event_date)",
+                      "expression": "DATE_TRUNC(\"DAY\", `event_date`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(oee_ratio)",
+                  "displayName": "Avg Plant OEE",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 1
+                    }
+                  }
+                },
+                "period": {
+                  "fieldName": "daily(event_date)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Avg Plant OEE"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_var",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_events",
+                  "fields": [
+                    {
+                      "name": "sum(value_at_risk_usd)",
+                      "expression": "SUM(`value_at_risk_usd`)"
+                    },
+                    {
+                      "name": "daily(event_date)",
+                      "expression": "DATE_TRUNC(\"DAY\", `event_date`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(value_at_risk_usd)",
+                  "displayName": "Value at Risk",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "period": {
+                  "fieldName": "daily(event_date)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Total Value at Risk"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_recon",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_events",
+                  "fields": [
+                    {
+                      "name": "avg(erp_matched_ratio)",
+                      "expression": "AVG(`erp_matched_ratio`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(erp_matched_ratio)",
+                  "displayName": "MES-ERP Match",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "MES-ERP Reconciliation"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "chart_daily_oee",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_events",
+                  "fields": [
+                    {
+                      "name": "daily(event_date)",
+                      "expression": "DATE_TRUNC(\"DAY\", `event_date`)"
+                    },
+                    {
+                      "name": "avg(oee_ratio)",
+                      "expression": "AVG(`oee_ratio`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "daily(event_date)",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Date"
+                },
+                "y": {
+                  "fieldName": "avg(oee_ratio)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Avg OEE (%)",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Daily Plant OEE Trajectory"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 7,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "chart_line_risk",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_line_kpis",
+                  "fields": [
+                    {
+                      "name": "line_id",
+                      "expression": "`line_id`"
+                    },
+                    {
+                      "name": "avg_risk_score",
+                      "expression": "`avg_risk_score`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "avg_risk_score",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Avg ML Risk Score"
+                },
+                "y": {
+                  "fieldName": "line_id",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Production Line"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Composite ML Risk Score by Line"
+              }
+            }
+          },
+          "position": {
+            "x": 7,
+            "y": 5,
+            "width": 5,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "tbl_line_kpis",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_line_kpis",
+                  "fields": [
+                    {
+                      "name": "line_id",
+                      "expression": "`line_id`"
+                    },
+                    {
+                      "name": "total_units",
+                      "expression": "`total_units`"
+                    },
+                    {
+                      "name": "avg_defect_rate_pct",
+                      "expression": "`avg_defect_rate_pct`"
+                    },
+                    {
+                      "name": "avg_oee_pct",
+                      "expression": "`avg_oee_pct`"
+                    },
+                    {
+                      "name": "avg_risk_score",
+                      "expression": "`avg_risk_score`"
+                    },
+                    {
+                      "name": "total_value_at_risk_usd",
+                      "expression": "`total_value_at_risk_usd`"
+                    },
+                    {
+                      "name": "anomaly_count",
+                      "expression": "`anomaly_count`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "line_id",
+                    "displayName": "Production Line"
+                  },
+                  {
+                    "fieldName": "total_units",
+                    "displayName": "Total Units"
+                  },
+                  {
+                    "fieldName": "avg_defect_rate_pct",
+                    "displayName": "Defect (%)"
+                  },
+                  {
+                    "fieldName": "avg_oee_pct",
+                    "displayName": "OEE (%)"
+                  },
+                  {
+                    "fieldName": "avg_risk_score",
+                    "displayName": "ML Risk"
+                  },
+                  {
+                    "fieldName": "total_value_at_risk_usd",
+                    "displayName": "Value at Risk ($)"
+                  },
+                  {
+                    "fieldName": "anomaly_count",
+                    "displayName": "Anomalies"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Gold Production Line Health Scorecard"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 12,
+            "height": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "contract_governance",
+      "displayName": "Contracts & Reconciliation",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "gov_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Contract Violations Quarantine & MES \u2194 ERP Reconciliation"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "tbl_violations",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_violations",
+                  "fields": [
+                    {
+                      "name": "violation_id",
+                      "expression": "`violation_id`"
+                    },
+                    {
+                      "name": "record_id",
+                      "expression": "`record_id`"
+                    },
+                    {
+                      "name": "rule_id",
+                      "expression": "`rule_id`"
+                    },
+                    {
+                      "name": "severity",
+                      "expression": "`severity`"
+                    },
+                    {
+                      "name": "root_cause_category",
+                      "expression": "`root_cause_category`"
+                    },
+                    {
+                      "name": "line_id",
+                      "expression": "`line_id`"
+                    },
+                    {
+                      "name": "approval_status",
+                      "expression": "`approval_status`"
+                    },
+                    {
+                      "name": "details",
+                      "expression": "`details`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "violation_id",
+                    "displayName": "Violation ID"
+                  },
+                  {
+                    "fieldName": "record_id",
+                    "displayName": "Record ID"
+                  },
+                  {
+                    "fieldName": "rule_id",
+                    "displayName": "Rule"
+                  },
+                  {
+                    "fieldName": "severity",
+                    "displayName": "Severity"
+                  },
+                  {
+                    "fieldName": "root_cause_category",
+                    "displayName": "Root Cause"
+                  },
+                  {
+                    "fieldName": "line_id",
+                    "displayName": "Line"
+                  },
+                  {
+                    "fieldName": "approval_status",
+                    "displayName": "Approval Status"
+                  },
+                  {
+                    "fieldName": "details",
+                    "displayName": "Details"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Quarantined Contract Violations (Governance Evidence)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "tbl_recon",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_recon",
+                  "fields": [
+                    {
+                      "name": "work_order_id",
+                      "expression": "`work_order_id`"
+                    },
+                    {
+                      "name": "plant_id",
+                      "expression": "`plant_id`"
+                    },
+                    {
+                      "name": "line_id",
+                      "expression": "`line_id`"
+                    },
+                    {
+                      "name": "mes_units_produced",
+                      "expression": "`mes_units_produced`"
+                    },
+                    {
+                      "name": "erp_planned_units",
+                      "expression": "`erp_planned_units`"
+                    },
+                    {
+                      "name": "is_reconciled",
+                      "expression": "`is_reconciled`"
+                    },
+                    {
+                      "name": "variance_pct",
+                      "expression": "`variance_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "work_order_id",
+                    "displayName": "Work Order"
+                  },
+                  {
+                    "fieldName": "plant_id",
+                    "displayName": "Plant"
+                  },
+                  {
+                    "fieldName": "line_id",
+                    "displayName": "Line"
+                  },
+                  {
+                    "fieldName": "mes_units_produced",
+                    "displayName": "MES Units"
+                  },
+                  {
+                    "fieldName": "erp_planned_units",
+                    "displayName": "ERP Planned"
+                  },
+                  {
+                    "fieldName": "is_reconciled",
+                    "displayName": "Reconciled"
+                  },
+                  {
+                    "fieldName": "variance_pct",
+                    "displayName": "Variance (%)"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "MES \u2194 ERP Cross-Feed Reconciliation"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {
+        "light": "#F4F7FC",
+        "dark": "#0F172A"
+      },
+      "widgetBackgroundColor": {
+        "light": "#FFFFFF",
+        "dark": "#1E293B"
+      },
+      "fontColor": {
+        "light": "#0F172A",
+        "dark": "#F8FAFC"
+      },
+      "selectionColor": {
+        "light": "#2563EB",
+        "dark": "#60A5FA"
+      },
+      "visualizationColors": [
+        "#2563EB",
+        "#0D9488",
+        "#7C3AED",
+        "#F97316",
+        "#10B981",
+        "#E11D48"
+      ],
+      "widgetHeaderAlignment": "LEFT",
+      "widgetCornerRadius": 12
+    }
+  }
+}

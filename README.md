@@ -3,6 +3,13 @@
 **Diggibyte AI Day Hackathon Submission**
 **Effort Mix**: Data Engineering (55%) | Data Science (15%) | Data Analytics & BI (15%) | Development (15%)
 
+### Live Submission Links
+- **Live Databricks App**: [de075-contractpulse-swati](https://de075-contractpulse-swati-7474644116043573.aws.databricksapps.com) (`RUNNING` & `ACTIVE`)
+- **Published Lakeview AI/BI Dashboard**: [DE-075 ContractPulse Manufacturing BI](https://diggibyte.databricks.com/sql/dashboardsv3/01f1fb6ed5331e6088c4ce32392e3b04?o=7474644116043573)
+- **Databricks Workspace Catalog**: `swati_konnuri` (`de075_bronze`, `de075_silver`, `de075_gold`, `de075_governance`)
+- **Presentation Deck (8 Slides)**: `DE075_ContractPulse_Presentation.pptx`
+- **Imported PySpark Notebook**: `/Workspace/Users/swati.k@diggibyte.com/de075_contractpulse/de075_medallion_pipeline`
+
 ---
 
 ## Problem Solved

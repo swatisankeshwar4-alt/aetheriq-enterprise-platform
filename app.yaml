@@ -1,0 +1,29 @@
+command:
+  - uvicorn
+  - backend.main:app
+  - --host
+  - 0.0.0.0
+  - --port
+  - "8000"
+
+env:
+  - name: APP_ENV
+    value: production
+  - name: APP_NAME
+    value: ContractPulse
+  - name: DATA_MODE
+    value: synthetic
+  - name: AI_PROVIDER
+    value: auto
+  - name: DATABRICKS_HOST
+    value: https://diggibyte.databricks.com
+  - name: DATABRICKS_CATALOG
+    value: swati_konnuri
+  - name: DATABRICKS_SQL_WAREHOUSE_NAME
+    value: swati_konnuri
+  - name: DATABRICKS_SQL_WAREHOUSE_ID
+    value: 89c9182287adc5fb
+  - name: DATABRICKS_AI_GATEWAY_URL
+    value: https://dbc-a1adf718-02a7.cloud.databricks.com/ai-gateway/mlflow/v1
+  - name: DATABRICKS_AI_MODEL
+    value: system.ai.claude-haiku-5-5
