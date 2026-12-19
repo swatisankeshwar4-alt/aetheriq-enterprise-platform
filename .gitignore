@@ -21,6 +21,7 @@ __pycache__/
 
 # Generated runtime data & artifacts
 data/
+DE-075/
 *.zip
 *.mp4
 *.log
