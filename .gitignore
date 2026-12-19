@@ -25,5 +25,16 @@ DE-075/
 *.zip
 *.mp4
 *.log
+# Local demo, video & presentation helpers (kept out of Git)
+*.pptx
+DEMO_VOICEOVER_SCRIPT.md
+PRESENTATION_NOTES.md
+docs/screenshots/
+scripts/build_*.py
+scripts/generate_deck.py
+scripts/merge_audio.py
+scripts/record_demo_video.py
+scripts/package_zip.ps1
+
 .DS_Store
 Thumbs.db

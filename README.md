@@ -9,7 +9,6 @@
 - **Serverless Lakeflow SDP Pipeline**: [DE-075 ContractPulse Manufacturing Pipeline](https://diggibyte.databricks.com/pipelines/07b17061-5abc-4f81-a1e0-6dcdc283bfaf?o=7474644116043573) (`COMPLETED`, schema `swati_konnuri.de075_pipeline`)
 - **Lakeflow Orchestration Job**: [DE-075 ContractPulse E2E Orchestration](https://diggibyte.databricks.com/jobs/652763412711869?o=7474644116043573) (`SUCCESS`, Job `652763412711869`)
 - **Databricks Workspace Catalog**: [swati_konnuri](https://diggibyte.databricks.com/explore/data/swati_konnuri?o=7474644116043573) (`de075_bronze`, `de075_silver`, `de075_gold`, `de075_governance`, `de075_pipeline`)
-- **Presentation Deck (10 Slides w/ Embedded Screenshots)**: `DE075_ContractPulse_Presentation_Updated.pptx`
 - **Imported PySpark Notebook**: `/Workspace/Users/swati.k@diggibyte.com/de075_contractpulse/de075_medallion_pipeline`
 
 ---
