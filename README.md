@@ -5,9 +5,11 @@
 
 ### Live Submission Links
 - **Live Databricks App**: [de075-contractpulse-swati](https://de075-contractpulse-swati-7474644116043573.aws.databricksapps.com) (`RUNNING` & `ACTIVE`)
-- **Published Lakeview AI/BI Dashboard**: [DE-075 ContractPulse Manufacturing BI](https://diggibyte.databricks.com/sql/dashboardsv3/01f1fb6ed5331e6088c4ce32392e3b04?o=7474644116043573)
-- **Databricks Workspace Catalog**: `swati_konnuri` (`de075_bronze`, `de075_silver`, `de075_gold`, `de075_governance`)
-- **Presentation Deck (8 Slides)**: `DE075_ContractPulse_Presentation.pptx`
+- **Published Lakeview AI/BI Dashboard (Color-Graded + Horizontal Inline Filters)**: [DE-075 ContractPulse Manufacturing BI](https://diggibyte.databricks.com/sql/dashboardsv3/01f1fb6ed5331e6088c4ce32392e3b04?o=7474644116043573)
+- **Serverless Lakeflow SDP Pipeline**: [DE-075 ContractPulse Manufacturing Pipeline](https://diggibyte.databricks.com/pipelines/07b17061-5abc-4f81-a1e0-6dcdc283bfaf?o=7474644116043573) (`COMPLETED`, schema `swati_konnuri.de075_pipeline`)
+- **Lakeflow Orchestration Job**: [DE-075 ContractPulse E2E Orchestration](https://diggibyte.databricks.com/jobs/652763412711869?o=7474644116043573) (`SUCCESS`, Job `652763412711869`)
+- **Databricks Workspace Catalog**: [swati_konnuri](https://diggibyte.databricks.com/explore/data/swati_konnuri?o=7474644116043573) (`de075_bronze`, `de075_silver`, `de075_gold`, `de075_governance`, `de075_pipeline`)
+- **Presentation Deck (10 Slides w/ Embedded Screenshots)**: `DE075_ContractPulse_Presentation_Updated.pptx`
 - **Imported PySpark Notebook**: `/Workspace/Users/swati.k@diggibyte.com/de075_contractpulse/de075_medallion_pipeline`
 
 ---
@@ -21,7 +23,8 @@ Manufacturing teams rely on distributed **MES JSON machine telemetry** and **SAP
 3. **Immutable Bronze + Quarantine**: Zero silent data loss; bad records are routed to Quarantine with raw JSON evidence and tagged by root-cause category (`SCHEMA_EVOLUTION`, `SOURCE_DATA_DEFECT`, `TRANSIENT_TECHNICAL_RETRY`, `DOWNSTREAM_DEPENDENCY`).
 4. **Explainable Data Science (`backend/data_science/anomaly_risk_model.py`)**: Per-line **Robust Modified Z-Score (Median + MAD)** + documented 4-weight **Composite Operational Risk Score (0–100)** with per-feature attribution and real **Precision / Recall / F1 / Confusion Matrix** validation.
 5. **Grounded AI Incident Explainer**: Connects to **Diggibyte Databricks AI Gateway** (`system.ai.claude-haiku-5-5`, budget-capped with `max_tokens=900` under the \$40 cap) or falls back transparently to a deterministic **Rule-Based Analytical Engine**.
-6. **Operational App & Safe-Action Approvals**: Interactive **Fault Injection Lab** (5 scenarios), **End-to-End Sample Record Lineage Tracer**, **Controlled Safe-Action Approval Queue** (dry-run test, approve quarantine, safe replay, defer — never deletes Bronze evidence), sortable Analytics Studio, and CSV/JSON exports.
+6. **Operational App & Safe-Action Approvals**: Interactive **Fault Injection Lab** (5 scenarios), **Contract Schema Diff Viewer** (auto-expands on drift), **End-to-End Sample Record Lineage Tracer**, **Controlled Safe-Action Approval Queue** (dry-run test, approve quarantine, safe replay, defer — never deletes Bronze evidence), **One-Click Reproducible Evidence JSON Export** (`/api/v1/evidence/export`), sortable Analytics Studio, and CSV/JSON exports.
+7. **Live Databricks Lakeflow SDP Pipeline & Job**: Modern declarative SQL pipeline (`databricks/pipelines/de075_lakeflow_sdp.sql`) with Auto Loader JSON+CSV ingestion, quarantine split, 4 SDP `CONSTRAINT ... EXPECT` rules, and Gold KPI rollup orchestrated by Lakeflow Job `652763412711869`.
 
 ---
 
@@ -63,4 +66,4 @@ Manufacturing teams rely on distributed **MES JSON machine telemetry** and **SAP
 - `backend/api/routes.py` — FastAPI REST endpoints (`/api/v1/*`)
 - `databricks/` — `swati_konnuri` SQL DDL + `ai_summarize()` example, PySpark notebook, DABs `databricks.yml`, deploy helper
 - `frontend/` — Premium light-theme React + TypeScript + Tailwind + Framer Motion + Recharts UI
-- `tests/` — Unit & integration tests covering all 5 fault scenarios, idempotency, ML metrics, tracer, approvals, and exports
+- `tests/` — 11 automated unit & integration tests covering all 5 fault scenarios, idempotency, ML metrics, schema diff, evidence export, tracer, approvals, and exports

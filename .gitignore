@@ -22,6 +22,7 @@ __pycache__/
 # Generated runtime data & artifacts
 data/
 *.zip
+*.mp4
 *.log
 .DS_Store
 Thumbs.db
