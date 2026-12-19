@@ -48,11 +48,26 @@
   ],
   "pages": [
     {
-      "name": "global_filters",
-      "displayName": "Filters",
-      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
-      "layoutVersion": "GRID_V1",
+      "name": "executive_overview",
+      "displayName": "Executive BI Overview",
+      "pageType": "PAGE_TYPE_CANVAS",
       "layout": [
+        {
+          "widget": {
+            "name": "hdr_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## DE-075 ContractPulse \u2014 Manufacturing Data Contract Intelligence"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 1
+          }
+        },
         {
           "widget": {
             "name": "filter_plant",
@@ -61,32 +76,6 @@
                 "name": "q_events_plant",
                 "query": {
                   "datasetName": "ds_events",
-                  "fields": [
-                    {
-                      "name": "plant_id",
-                      "expression": "`plant_id`"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              },
-              {
-                "name": "q_vio_plant",
-                "query": {
-                  "datasetName": "ds_violations",
-                  "fields": [
-                    {
-                      "name": "plant_id",
-                      "expression": "`plant_id`"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              },
-              {
-                "name": "q_recon_plant",
-                "query": {
-                  "datasetName": "ds_recon",
                   "fields": [
                     {
                       "name": "plant_id",
@@ -104,18 +93,8 @@
                 "fields": [
                   {
                     "fieldName": "plant_id",
-                    "displayName": "Plant (Events)",
+                    "displayName": "Plant",
                     "queryName": "q_events_plant"
-                  },
-                  {
-                    "fieldName": "plant_id",
-                    "displayName": "Plant (Violations)",
-                    "queryName": "q_vio_plant"
-                  },
-                  {
-                    "fieldName": "plant_id",
-                    "displayName": "Plant (Reconciliation)",
-                    "queryName": "q_recon_plant"
                   }
                 ]
               },
@@ -127,9 +106,9 @@
           },
           "position": {
             "x": 0,
-            "y": 0,
+            "y": 1,
             "width": 4,
-            "height": 2
+            "height": 1
           }
         },
         {
@@ -161,32 +140,6 @@
                   ],
                   "disaggregated": false
                 }
-              },
-              {
-                "name": "q_vio_line",
-                "query": {
-                  "datasetName": "ds_violations",
-                  "fields": [
-                    {
-                      "name": "line_id",
-                      "expression": "`line_id`"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              },
-              {
-                "name": "q_recon_line",
-                "query": {
-                  "datasetName": "ds_recon",
-                  "fields": [
-                    {
-                      "name": "line_id",
-                      "expression": "`line_id`"
-                    }
-                  ],
-                  "disaggregated": false
-                }
               }
             ],
             "spec": {
@@ -203,16 +156,6 @@
                     "fieldName": "line_id",
                     "displayName": "Line (KPIs)",
                     "queryName": "q_kpi_line"
-                  },
-                  {
-                    "fieldName": "line_id",
-                    "displayName": "Line (Violations)",
-                    "queryName": "q_vio_line"
-                  },
-                  {
-                    "fieldName": "line_id",
-                    "displayName": "Line (Reconciliation)",
-                    "queryName": "q_recon_line"
                   }
                 ]
               },
@@ -223,10 +166,10 @@
             }
           },
           "position": {
-            "x": 0,
-            "y": 2,
+            "x": 4,
+            "y": 1,
             "width": 4,
-            "height": 2
+            "height": 1
           }
         },
         {
@@ -260,53 +203,14 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "Event Date Range"
+                "title": "Event Date"
               }
             }
           },
           "position": {
-            "x": 0,
-            "y": 4,
-            "width": 4,
-            "height": 2
-          }
-        }
-      ]
-    },
-    {
-      "name": "executive_overview",
-      "displayName": "Executive BI Overview",
-      "pageType": "PAGE_TYPE_CANVAS",
-      "layout": [
-        {
-          "widget": {
-            "name": "hdr_title",
-            "multilineTextboxSpec": {
-              "lines": [
-                "## DE-075 ContractPulse \u2014 Manufacturing Data Contract Intelligence"
-              ]
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 0,
-            "width": 12,
-            "height": 1
-          }
-        },
-        {
-          "widget": {
-            "name": "hdr_subtitle",
-            "multilineTextboxSpec": {
-              "lines": [
-                "Backed live by **swati_konnuri** Unity Catalog Delta tables (`de075_bronze`, `de075_silver`, `de075_gold`, `de075_governance`, `de075_pipeline`) \u2022 Synthetic MES JSON + ERP CSV feed \u2022 Use the **Filters** tab to slice by Plant, Line, or Date."
-              ]
-            }
-          },
-          "position": {
-            "x": 0,
+            "x": 8,
             "y": 1,
-            "width": 12,
+            "width": 4,
             "height": 1
           }
         },
@@ -1126,6 +1030,128 @@
         },
         {
           "widget": {
+            "name": "gov_filter_plant",
+            "queries": [
+              {
+                "name": "q_gov_vio_plant",
+                "query": {
+                  "datasetName": "ds_violations",
+                  "fields": [
+                    {
+                      "name": "plant_id",
+                      "expression": "`plant_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_gov_recon_plant",
+                "query": {
+                  "datasetName": "ds_recon",
+                  "fields": [
+                    {
+                      "name": "plant_id",
+                      "expression": "`plant_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "plant_id",
+                    "displayName": "Plant (Violations)",
+                    "queryName": "q_gov_vio_plant"
+                  },
+                  {
+                    "fieldName": "plant_id",
+                    "displayName": "Plant (Reconciliation)",
+                    "queryName": "q_gov_recon_plant"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Plant"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "gov_filter_line",
+            "queries": [
+              {
+                "name": "q_gov_vio_line",
+                "query": {
+                  "datasetName": "ds_violations",
+                  "fields": [
+                    {
+                      "name": "line_id",
+                      "expression": "`line_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_gov_recon_line",
+                "query": {
+                  "datasetName": "ds_recon",
+                  "fields": [
+                    {
+                      "name": "line_id",
+                      "expression": "`line_id`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "line_id",
+                    "displayName": "Line (Violations)",
+                    "queryName": "q_gov_vio_line"
+                  },
+                  {
+                    "fieldName": "line_id",
+                    "displayName": "Line (Reconciliation)",
+                    "queryName": "q_gov_recon_line"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Production Line"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 1,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
             "name": "chart_vio_root_cause",
             "queries": [
               {
@@ -1198,7 +1224,7 @@
           },
           "position": {
             "x": 0,
-            "y": 1,
+            "y": 2,
             "width": 6,
             "height": 5
           }
@@ -1273,7 +1299,7 @@
           },
           "position": {
             "x": 6,
-            "y": 1,
+            "y": 2,
             "width": 6,
             "height": 5
           }
@@ -1441,7 +1467,7 @@
           },
           "position": {
             "x": 0,
-            "y": 6,
+            "y": 7,
             "width": 12,
             "height": 5
           }
@@ -1589,7 +1615,7 @@
           },
           "position": {
             "x": 0,
-            "y": 11,
+            "y": 12,
             "width": 12,
             "height": 6
           }

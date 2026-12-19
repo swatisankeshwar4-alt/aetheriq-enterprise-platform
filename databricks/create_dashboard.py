@@ -117,11 +117,20 @@ def build_dashboard_spec() -> dict:
         ],
         "pages": [
             {
-                "name": "global_filters",
-                "displayName": "Filters",
-                "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
-                "layoutVersion": "GRID_V1",
+                "name": "executive_overview",
+                "displayName": "Executive BI Overview",
+                "pageType": "PAGE_TYPE_CANVAS",
                 "layout": [
+                    {
+                        "widget": {
+                            "name": "hdr_title",
+                            "multilineTextboxSpec": {
+                                "lines": ["## DE-075 ContractPulse — Manufacturing Data Contract Intelligence"]
+                            },
+                        },
+                        "position": {"x": 0, "y": 0, "width": 12, "height": 1},
+                    },
+                    # Horizontal inline filter bar (Plant | Production Line | Event Date)
                     {
                         "widget": {
                             "name": "filter_plant",
@@ -133,38 +142,20 @@ def build_dashboard_spec() -> dict:
                                         "fields": [{"name": "plant_id", "expression": "`plant_id`"}],
                                         "disaggregated": False,
                                     },
-                                },
-                                {
-                                    "name": "q_vio_plant",
-                                    "query": {
-                                        "datasetName": "ds_violations",
-                                        "fields": [{"name": "plant_id", "expression": "`plant_id`"}],
-                                        "disaggregated": False,
-                                    },
-                                },
-                                {
-                                    "name": "q_recon_plant",
-                                    "query": {
-                                        "datasetName": "ds_recon",
-                                        "fields": [{"name": "plant_id", "expression": "`plant_id`"}],
-                                        "disaggregated": False,
-                                    },
-                                },
+                                }
                             ],
                             "spec": {
                                 "version": 2,
                                 "widgetType": "filter-multi-select",
                                 "encodings": {
                                     "fields": [
-                                        {"fieldName": "plant_id", "displayName": "Plant (Events)", "queryName": "q_events_plant"},
-                                        {"fieldName": "plant_id", "displayName": "Plant (Violations)", "queryName": "q_vio_plant"},
-                                        {"fieldName": "plant_id", "displayName": "Plant (Reconciliation)", "queryName": "q_recon_plant"},
+                                        {"fieldName": "plant_id", "displayName": "Plant", "queryName": "q_events_plant"}
                                     ]
                                 },
                                 "frame": {"showTitle": True, "title": "Plant"},
                             },
                         },
-                        "position": {"x": 0, "y": 0, "width": 4, "height": 2},
+                        "position": {"x": 0, "y": 1, "width": 4, "height": 1},
                     },
                     {
                         "widget": {
@@ -186,22 +177,6 @@ def build_dashboard_spec() -> dict:
                                         "disaggregated": False,
                                     },
                                 },
-                                {
-                                    "name": "q_vio_line",
-                                    "query": {
-                                        "datasetName": "ds_violations",
-                                        "fields": [{"name": "line_id", "expression": "`line_id`"}],
-                                        "disaggregated": False,
-                                    },
-                                },
-                                {
-                                    "name": "q_recon_line",
-                                    "query": {
-                                        "datasetName": "ds_recon",
-                                        "fields": [{"name": "line_id", "expression": "`line_id`"}],
-                                        "disaggregated": False,
-                                    },
-                                },
                             ],
                             "spec": {
                                 "version": 2,
@@ -210,14 +185,12 @@ def build_dashboard_spec() -> dict:
                                     "fields": [
                                         {"fieldName": "line_id", "displayName": "Line (Events)", "queryName": "q_events_line"},
                                         {"fieldName": "line_id", "displayName": "Line (KPIs)", "queryName": "q_kpi_line"},
-                                        {"fieldName": "line_id", "displayName": "Line (Violations)", "queryName": "q_vio_line"},
-                                        {"fieldName": "line_id", "displayName": "Line (Reconciliation)", "queryName": "q_recon_line"},
                                     ]
                                 },
                                 "frame": {"showTitle": True, "title": "Production Line"},
                             },
                         },
-                        "position": {"x": 0, "y": 2, "width": 4, "height": 2},
+                        "position": {"x": 4, "y": 1, "width": 4, "height": 1},
                     },
                     {
                         "widget": {
@@ -240,37 +213,10 @@ def build_dashboard_spec() -> dict:
                                         {"fieldName": "event_date", "queryName": "q_events_date"}
                                     ]
                                 },
-                                "frame": {"showTitle": True, "title": "Event Date Range"},
+                                "frame": {"showTitle": True, "title": "Event Date"},
                             },
                         },
-                        "position": {"x": 0, "y": 4, "width": 4, "height": 2},
-                    },
-                ],
-            },
-            {
-                "name": "executive_overview",
-                "displayName": "Executive BI Overview",
-                "pageType": "PAGE_TYPE_CANVAS",
-                "layout": [
-                    {
-                        "widget": {
-                            "name": "hdr_title",
-                            "multilineTextboxSpec": {
-                                "lines": ["## DE-075 ContractPulse — Manufacturing Data Contract Intelligence"]
-                            },
-                        },
-                        "position": {"x": 0, "y": 0, "width": 12, "height": 1},
-                    },
-                    {
-                        "widget": {
-                            "name": "hdr_subtitle",
-                            "multilineTextboxSpec": {
-                                "lines": [
-                                    "Backed live by **swati_konnuri** Unity Catalog Delta tables (`de075_bronze`, `de075_silver`, `de075_gold`, `de075_governance`, `de075_pipeline`) • Synthetic MES JSON + ERP CSV feed • Use the **Filters** tab to slice by Plant, Line, or Date."
-                                ]
-                            },
-                        },
-                        "position": {"x": 0, "y": 1, "width": 12, "height": 1},
+                        "position": {"x": 8, "y": 1, "width": 4, "height": 1},
                     },
                     # 4 Color-graded KPI Counters with Daily Trend Sparklines
                     {
@@ -653,6 +599,77 @@ def build_dashboard_spec() -> dict:
                         },
                         "position": {"x": 0, "y": 0, "width": 12, "height": 1},
                     },
+                    # Horizontal inline filter bar (Plant | Production Line)
+                    {
+                        "widget": {
+                            "name": "gov_filter_plant",
+                            "queries": [
+                                {
+                                    "name": "q_gov_vio_plant",
+                                    "query": {
+                                        "datasetName": "ds_violations",
+                                        "fields": [{"name": "plant_id", "expression": "`plant_id`"}],
+                                        "disaggregated": False,
+                                    },
+                                },
+                                {
+                                    "name": "q_gov_recon_plant",
+                                    "query": {
+                                        "datasetName": "ds_recon",
+                                        "fields": [{"name": "plant_id", "expression": "`plant_id`"}],
+                                        "disaggregated": False,
+                                    },
+                                },
+                            ],
+                            "spec": {
+                                "version": 2,
+                                "widgetType": "filter-multi-select",
+                                "encodings": {
+                                    "fields": [
+                                        {"fieldName": "plant_id", "displayName": "Plant (Violations)", "queryName": "q_gov_vio_plant"},
+                                        {"fieldName": "plant_id", "displayName": "Plant (Reconciliation)", "queryName": "q_gov_recon_plant"},
+                                    ]
+                                },
+                                "frame": {"showTitle": True, "title": "Plant"},
+                            },
+                        },
+                        "position": {"x": 0, "y": 1, "width": 6, "height": 1},
+                    },
+                    {
+                        "widget": {
+                            "name": "gov_filter_line",
+                            "queries": [
+                                {
+                                    "name": "q_gov_vio_line",
+                                    "query": {
+                                        "datasetName": "ds_violations",
+                                        "fields": [{"name": "line_id", "expression": "`line_id`"}],
+                                        "disaggregated": False,
+                                    },
+                                },
+                                {
+                                    "name": "q_gov_recon_line",
+                                    "query": {
+                                        "datasetName": "ds_recon",
+                                        "fields": [{"name": "line_id", "expression": "`line_id`"}],
+                                        "disaggregated": False,
+                                    },
+                                },
+                            ],
+                            "spec": {
+                                "version": 2,
+                                "widgetType": "filter-multi-select",
+                                "encodings": {
+                                    "fields": [
+                                        {"fieldName": "line_id", "displayName": "Line (Violations)", "queryName": "q_gov_vio_line"},
+                                        {"fieldName": "line_id", "displayName": "Line (Reconciliation)", "queryName": "q_gov_recon_line"},
+                                    ]
+                                },
+                                "frame": {"showTitle": True, "title": "Production Line"},
+                            },
+                        },
+                        "position": {"x": 6, "y": 1, "width": 6, "height": 1},
+                    },
                     # Bar chart: Violations by Root-Cause Category & Severity
                     {
                         "widget": {
@@ -686,7 +703,7 @@ def build_dashboard_spec() -> dict:
                                 "frame": {"showTitle": True, "title": "Affected Records by Root-Cause & Severity"},
                             },
                         },
-                        "position": {"x": 0, "y": 1, "width": 6, "height": 5},
+                        "position": {"x": 0, "y": 2, "width": 6, "height": 5},
                     },
                     # Bar chart: Reconciliation Variance by Line & Status
                     {
@@ -721,7 +738,7 @@ def build_dashboard_spec() -> dict:
                                 "frame": {"showTitle": True, "title": "Avg MES ↔ ERP Variance (%) by Line"},
                             },
                         },
-                        "position": {"x": 6, "y": 1, "width": 6, "height": 5},
+                        "position": {"x": 6, "y": 2, "width": 6, "height": 5},
                     },
                     # Color-Graded Quarantined Violations Table
                     {
@@ -785,7 +802,7 @@ def build_dashboard_spec() -> dict:
                                 "frame": {"showTitle": True, "title": "Quarantined Contract Violations (Governance Evidence)"},
                             },
                         },
-                        "position": {"x": 0, "y": 6, "width": 12, "height": 5},
+                        "position": {"x": 0, "y": 7, "width": 12, "height": 5},
                     },
                     # Color-Graded MES <-> ERP Reconciliation Table
                     {
@@ -846,7 +863,7 @@ def build_dashboard_spec() -> dict:
                                 "frame": {"showTitle": True, "title": "MES ↔ ERP Cross-Feed Reconciliation"},
                             },
                         },
-                        "position": {"x": 0, "y": 11, "width": 12, "height": 6},
+                        "position": {"x": 0, "y": 12, "width": 12, "height": 6},
                     },
                 ],
             },
