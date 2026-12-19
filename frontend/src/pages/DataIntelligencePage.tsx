@@ -12,6 +12,8 @@ import {
 import {
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Database,
   FileCheck2,
   GitBranch,
@@ -52,6 +54,16 @@ export function DataIntelligencePage({
   );
   const [traceResult, setTraceResult] = useState<RecordTraceResponse | null>(null);
   const [tracing, setTracing] = useState(false);
+  const hasSchemaDrift =
+    data.schema_diff.missing_columns.length > 0 ||
+    data.schema_diff.unexpected_columns.length > 0;
+  const [showSchemaDiff, setShowSchemaDiff] = useState<boolean>(hasSchemaDrift);
+
+  useEffect(() => {
+    if (hasSchemaDrift) {
+      setShowSchemaDiff(true);
+    }
+  }, [hasSchemaDrift]);
 
   const runTrace = async (rid: string) => {
     const clean = rid.trim();
@@ -153,12 +165,73 @@ export function DataIntelligencePage({
 
         {/* Declarative Data Contracts Registry */}
         <GlassCard className="xl:col-span-8 p-5 space-y-3">
-          <div className="flex items-center gap-2">
-            <FileCheck2 className="h-4.5 w-4.5 text-blue-600" />
-            <h3 className="font-display text-base font-bold text-slate-900">
-              Producer ↔ Consumer Data Contract Registry (manufacturing_contracts.yaml)
-            </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <FileCheck2 className="h-4.5 w-4.5 text-blue-600" />
+              <h3 className="font-display text-base font-bold text-slate-900">
+                Producer ↔ Consumer Data Contract Registry (manufacturing_contracts.yaml)
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowSchemaDiff((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                hasSchemaDrift
+                  ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:text-blue-700'
+              }`}
+            >
+              <span>{hasSchemaDrift ? 'Schema Drift Detected' : 'Inspect Schema Diff'}</span>
+              {showSchemaDiff ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </button>
           </div>
+          {showSchemaDiff && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-slate-800">
+                  Contract <span className="font-mono text-blue-700">{data.schema_diff.contract_id}</span> — Expected vs Observed Columns
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <StatusBadge tone="healthy">{data.schema_diff.matched_count} matched</StatusBadge>
+                  {data.schema_diff.missing_columns.length > 0 && (
+                    <StatusBadge tone="critical">{data.schema_diff.missing_columns.length} missing</StatusBadge>
+                  )}
+                  {data.schema_diff.unexpected_columns.length > 0 && (
+                    <StatusBadge tone="warning">{data.schema_diff.unexpected_columns.length} unexpected</StatusBadge>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {data.schema_diff.expected_columns.map((col) => {
+                  const missing = data.schema_diff.missing_columns.includes(col);
+                  return (
+                    <span
+                      key={`exp-${col}`}
+                      className={`rounded-lg border px-2 py-0.5 font-mono text-[11px] font-medium ${
+                        missing
+                          ? 'border-rose-300 bg-rose-50 text-rose-800 line-through'
+                          : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      }`}
+                    >
+                      {missing ? `− ${col}` : `✓ ${col}`}
+                    </span>
+                  );
+                })}
+                {data.schema_diff.unexpected_columns.map((col) => (
+                  <span
+                    key={`extra-${col}`}
+                    className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-medium text-amber-800"
+                  >
+                    + {col} (drifted)
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
             {data.contracts.map((c) => (
               <div

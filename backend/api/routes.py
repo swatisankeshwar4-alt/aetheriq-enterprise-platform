@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import time
+from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
@@ -202,6 +203,50 @@ def export_analytics(
         io.BytesIO(buf.getvalue().encode("utf-8")),
         media_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="de075_manufacturing_export.csv"'},
+    )
+
+
+@router.get("/evidence/export")
+def export_evidence_bundle() -> StreamingResponse:
+    settings = get_settings()
+    store = get_data_store()
+    snapshot = store.get_snapshot()
+    latest = snapshot["runs"][0]
+    q_df = snapshot["quarantined_df"]
+
+    quarantined_samples = []
+    if not q_df.empty:
+        for _, row in q_df.head(20).iterrows():
+            quarantined_samples.append(
+                {
+                    k: (None if v != v else (str(v) if not isinstance(v, (int, float, bool, str)) else v))
+                    for k, v in row.to_dict().items()
+                }
+            )
+
+    bundle = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "problem_id": "DE-075",
+        "title": "ContractPulse — Manufacturing Data Contract Enforcement Evidence Bundle",
+        "data_mode": "synthetic",
+        "dataset_label": snapshot["dataset_label"],
+        "databricks_catalog": settings.databricks_catalog,
+        "databricks_warehouse": settings.databricks_sql_warehouse_name,
+        "active_scenario": latest.scenario,
+        "latest_run": latest.model_dump(),
+        "contract_rules": [r.model_dump() for r in snapshot["dq_rules"]],
+        "ml_validation": snapshot["ml_validation"],
+        "approvals": [a.model_dump() for a in snapshot["approvals"]],
+        "audit_trail": [ev.model_dump() for ev in snapshot["audit_trail"][:50]],
+        "quarantined_sample_records": quarantined_samples,
+    }
+    payload = json.dumps(bundle, indent=2, default=str)
+    return StreamingResponse(
+        io.BytesIO(payload.encode("utf-8")),
+        media_type="application/json",
+        headers={
+            "Content-Disposition": 'attachment; filename="de075_contractpulse_evidence.json"'
+        },
     )
 
 

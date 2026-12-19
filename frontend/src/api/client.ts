@@ -107,5 +107,6 @@ export const apiClient = {
     if (params.search?.trim()) qs.set('search', params.search.trim());
     return `${BASE}/analytics/export?${qs.toString()}`;
   },
+  evidenceExportUrl: () => `${BASE}/evidence/export`,
   getSystemHealth: () => request<SystemHealthResponse>('/health'),
 };

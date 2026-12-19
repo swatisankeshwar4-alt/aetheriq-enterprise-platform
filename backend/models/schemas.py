@@ -229,12 +229,23 @@ class RecordTraceResponse(BaseModel):
     steps: list[RecordTraceStep]
 
 
+class SchemaDiffSummary(BaseModel):
+    contract_id: str
+    status: Literal["matched", "drifted"]
+    expected_columns: list[str]
+    observed_columns: list[str]
+    missing_columns: list[str]
+    unexpected_columns: list[str]
+    matched_count: int
+
+
 class DataIntelligenceResponse(BaseModel):
     is_synthetic: bool
     dataset_label: str
     overall_dq_score: float
     recon_match_pct: float
     contracts: list[DataContractSpec]
+    schema_diff: SchemaDiffSummary
     sources: list[DataSourceInfo]
     schemas: list[TableSchemaInfo]
     dq_rules: list[DqRuleResult]
@@ -467,6 +478,7 @@ class DatabricksReadinessItem(BaseModel):
     name: str
     status: Literal["ready", "pending_workspace", "not_configured"]
     detail: str
+    url: str | None = None
 
 
 class SystemHealthResponse(BaseModel):

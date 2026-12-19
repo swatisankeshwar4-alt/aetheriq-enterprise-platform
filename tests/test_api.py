@@ -76,6 +76,28 @@ class TestDE075ApiEndpoints(unittest.TestCase):
         self.assertEqual(json_resp.status_code, 200)
         self.assertIn("application/json", json_resp.headers["content-type"])
 
+    def test_schema_diff_and_evidence_bundle_export(self) -> None:
+        drift = self.client.post("/api/v1/engineering/run", json={"scenario": "schema_drift"})
+        self.assertEqual(drift.status_code, 200)
+
+        di = self.client.get("/api/v1/data-intelligence")
+        self.assertEqual(di.status_code, 200)
+        sdiff = di.json()["schema_diff"]
+        self.assertEqual(sdiff["status"], "drifted")
+        self.assertIn("temperature_c", sdiff["missing_columns"])
+        self.assertIn("temp_celsius", sdiff["unexpected_columns"])
+
+        ev = self.client.get("/api/v1/evidence/export")
+        self.assertEqual(ev.status_code, 200)
+        self.assertIn("application/json", ev.headers["content-type"])
+        payload = ev.json()
+        self.assertEqual(payload["problem_id"], "DE-075")
+        self.assertEqual(len(payload["contract_rules"]), 6)
+        self.assertIn("f1_score", payload["ml_validation"])
+
+        clean = self.client.post("/api/v1/engineering/run", json={"scenario": "happy_path"})
+        self.assertEqual(clean.status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main()

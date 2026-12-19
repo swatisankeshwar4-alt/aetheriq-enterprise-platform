@@ -7,8 +7,9 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { CheckCircle2, Clock, CloudCog, Gauge, HeartPulse, ServerCrash, Timer } from 'lucide-react';
+import { CheckCircle2, Clock, CloudCog, Download, ExternalLink, Gauge, HeartPulse, ServerCrash, Timer } from 'lucide-react';
 import type { SystemHealthResponse } from '../types/api';
+import { apiClient } from '../api/client';
 import { GlassCard } from '../components/ui/GlassCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import {
@@ -108,7 +109,17 @@ export function SystemHealthPage({ data }: { data: SystemHealthResponse }) {
               <CloudCog className="h-4.5 w-4.5 text-blue-600" />
               <h3 className="font-display text-base font-bold text-slate-900">Databricks `swati_konnuri` Deployment Checklist</h3>
             </div>
-            <StatusBadge tone="info">{readyCount}/{totalChecks} Ready</StatusBadge>
+            <div className="flex items-center gap-2">
+              <a
+                href={apiClient.evidenceExportUrl()}
+                download="de075_contractpulse_evidence.json"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-700 transition-colors"
+              >
+                <Download className="h-3 w-3" />
+                Export Evidence JSON
+              </a>
+              <StatusBadge tone={readyCount === totalChecks ? 'healthy' : 'info'}>{readyCount}/{totalChecks} Ready</StatusBadge>
+            </div>
           </div>
           <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
             <div className="h-full rounded-full bg-gradient-to-r from-blue-600 to-teal-500" style={{ width: `${Math.max(10, (readyCount / Math.max(totalChecks, 1)) * 100)}%` }} />
@@ -123,7 +134,20 @@ export function SystemHealthPage({ data }: { data: SystemHealthResponse }) {
                     <p className="text-slate-500 truncate">{item.detail}</p>
                   </div>
                 </div>
-                <StatusBadge tone={item.status === 'ready' ? 'healthy' : 'info'}>{item.status.replace('_', ' ')}</StatusBadge>
+                <div className="flex items-center gap-2 shrink-0">
+                  {item.url && (
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
+                    >
+                      Open
+                      <ExternalLink className="h-2.5 w-2.5" />
+                    </a>
+                  )}
+                  <StatusBadge tone={item.status === 'ready' ? 'healthy' : 'info'}>{item.status.replace('_', ' ')}</StatusBadge>
+                </div>
               </div>
             ))}
           </div>

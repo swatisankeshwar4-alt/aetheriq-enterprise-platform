@@ -12,6 +12,7 @@ import {
 import {
   CheckCircle2,
   ClipboardCheck,
+  Download,
   Play,
   ShieldAlert,
   ShieldCheck,
@@ -93,15 +94,25 @@ export function EngineeringPage({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onTriggerRun(scenario)}
-            disabled={isRunning}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2.5 text-xs font-semibold text-white shadow-glowBlue hover:brightness-110 disabled:opacity-60 transition-all"
-          >
-            <Play className={`h-3.5 w-3.5 ${isRunning ? 'animate-spin' : ''}`} />
-            {isRunning ? 'Executing Pipeline...' : `Run "${scenario}"`}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={apiClient.evidenceExportUrl()}
+              download="de075_contractpulse_evidence.json"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-700 transition-colors"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export Evidence JSON
+            </a>
+            <button
+              type="button"
+              onClick={() => onTriggerRun(scenario)}
+              disabled={isRunning}
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2.5 text-xs font-semibold text-white shadow-glowBlue hover:brightness-110 disabled:opacity-60 transition-all"
+            >
+              <Play className={`h-3.5 w-3.5 ${isRunning ? 'animate-spin' : ''}`} />
+              {isRunning ? 'Executing Pipeline...' : `Run "${scenario}"`}
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">

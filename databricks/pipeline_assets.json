@@ -1,0 +1,18 @@
+{
+  "catalog": "swati_konnuri",
+  "schema": "de075_pipeline",
+  "pipeline_id": "07b17061-5abc-4f81-a1e0-6dcdc283bfaf",
+  "pipeline_name": "DE-075 ContractPulse Manufacturing Pipeline",
+  "pipeline_url": "https://diggibyte.databricks.com/pipelines/07b17061-5abc-4f81-a1e0-6dcdc283bfaf?o=7474644116043573",
+  "update_id": "cedb020a-90e9-4dca-94bc-e7e8bc3fab5e",
+  "job_id": 652763412711869,
+  "job_name": "DE-075 ContractPulse E2E Orchestration",
+  "job_url": "https://diggibyte.databricks.com/jobs/652763412711869?o=7474644116043573",
+  "table_counts": {
+    "bronze_mes_telemetry": 183,
+    "bronze_erp_work_orders": 181,
+    "quarantine_mes_contract_violations": 3,
+    "silver_manufacturing_events": 180,
+    "gold_plant_line_kpis": 24
+  }
+}

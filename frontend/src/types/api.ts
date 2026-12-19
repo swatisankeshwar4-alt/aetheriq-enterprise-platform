@@ -228,12 +228,23 @@ export interface RecordTraceResponse {
   steps: RecordTraceStep[];
 }
 
+export interface SchemaDiffSummary {
+  contract_id: string;
+  status: 'matched' | 'drifted';
+  expected_columns: string[];
+  observed_columns: string[];
+  missing_columns: string[];
+  unexpected_columns: string[];
+  matched_count: number;
+}
+
 export interface DataIntelligenceResponse {
   is_synthetic: boolean;
   dataset_label: string;
   overall_dq_score: number;
   recon_match_pct: number;
   contracts: DataContractSpec[];
+  schema_diff: SchemaDiffSummary;
   sources: DataSourceInfo[];
   schemas: TableSchemaInfo[];
   dq_rules: DqRuleResult[];
@@ -503,5 +514,6 @@ export interface SystemHealthResponse {
     name: string;
     status: 'ready' | 'pending_workspace' | 'not_configured';
     detail: string;
+    url?: string | null;
   }>;
 }
