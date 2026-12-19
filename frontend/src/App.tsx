@@ -10,6 +10,7 @@ import type {
   EngineeringWorkspaceResponse,
   ExecutiveOverviewResponse,
   PlatformMeta,
+  ScenarioType,
   SystemHealthResponse,
 } from './types/api';
 import { Sidebar, type NavSectionId } from './components/layout/Sidebar';
@@ -38,6 +39,7 @@ export function App() {
   const [aiBrief, setAiBrief] = useState<AiBriefResponse | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsStudioResponse | null>(null);
   const [health, setHealth] = useState<SystemHealthResponse | null>(null);
+  const [presetTraceId, setPresetTraceId] = useState<string>('');
 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export function App() {
       setAnalytics(an);
       setHealth(hl);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to reach AetherIQ backend API');
+      setError(err instanceof Error ? err.message : 'Unable to reach ContractPulse backend API');
     } finally {
       setLoading(false);
     }
@@ -75,9 +77,7 @@ export function App() {
     void loadAll();
   }, [loadAll]);
 
-  const handleRunPipeline = async (
-    scenario: 'standard' | 'high_volume' | 'inject_anomaly' = 'standard'
-  ) => {
+  const handleRunPipeline = async (scenario: ScenarioType = 'happy_path') => {
     setRunningPipeline(true);
     try {
       await apiClient.runPipeline(scenario);
@@ -87,6 +87,11 @@ export function App() {
     } finally {
       setRunningPipeline(false);
     }
+  };
+
+  const handleTraceFromTable = (recordId: string) => {
+    setPresetTraceId(recordId);
+    setActiveSection('data-intelligence');
   };
 
   const handleEnterWorkspace = (section: NavSectionId = 'overview') => {
@@ -112,7 +117,7 @@ export function App() {
                 setLoading(true);
                 void loadAll();
               }}
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition-colors"
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Retry Connection
@@ -142,7 +147,7 @@ export function App() {
             mobileOpen={mobileMenuOpen}
             onCloseMobile={() => setMobileMenuOpen(false)}
             onGoHome={() => setShowLanding(true)}
-            brandName={meta?.brand_name ?? 'AetherIQ'}
+            brandName={meta?.brand_name ?? 'ContractPulse'}
           />
 
           <div className="flex-1 min-w-0 flex flex-col">
@@ -150,7 +155,7 @@ export function App() {
               meta={meta}
               activeSection={activeSection}
               onOpenMobileMenu={() => setMobileMenuOpen(true)}
-              onQuickRunPipeline={() => void handleRunPipeline('standard')}
+              onQuickRunPipeline={() => void handleRunPipeline('happy_path')}
               onRefresh={() => void loadAll()}
               isRunningPipeline={runningPipeline}
             />
@@ -173,17 +178,21 @@ export function App() {
                     {activeSection === 'architecture' && architecture && (
                       <ArchitecturePage
                         data={architecture}
-                        onRunPipeline={() => handleRunPipeline('standard')}
+                        onRunPipeline={() => handleRunPipeline('happy_path')}
                         isRunning={runningPipeline}
                       />
                     )}
                     {activeSection === 'data-intelligence' && dataIntel && (
-                      <DataIntelligencePage data={dataIntel} />
+                      <DataIntelligencePage
+                        data={dataIntel}
+                        initialTraceId={presetTraceId}
+                      />
                     )}
                     {activeSection === 'engineering' && engineering && (
                       <EngineeringPage
                         data={engineering}
                         onTriggerRun={handleRunPipeline}
+                        onApprovalUpdated={() => void loadAll()}
                         isRunning={runningPipeline}
                       />
                     )}
@@ -191,7 +200,10 @@ export function App() {
                       <AiIntelligencePage brief={aiBrief} />
                     )}
                     {activeSection === 'analytics' && analytics && (
-                      <AnalyticsStudioPage initialData={analytics} />
+                      <AnalyticsStudioPage
+                        initialData={analytics}
+                        onTraceRecord={handleTraceFromTable}
+                      />
                     )}
                     {activeSection === 'health' && health && <SystemHealthPage data={health} />}
                   </motion.div>

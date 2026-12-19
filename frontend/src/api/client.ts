@@ -2,12 +2,16 @@ import type {
   AiAnalysisResponse,
   AiBriefResponse,
   AnalyticsStudioResponse,
+  ApprovalQueueItem,
   ArchitectureResponse,
+  AuditEvent,
   DataIntelligenceResponse,
   EngineeringWorkspaceResponse,
   ExecutiveOverviewResponse,
   PipelineRunRecord,
   PlatformMeta,
+  RecordTraceResponse,
+  ScenarioType,
   SystemHealthResponse,
 } from '../types/api';
 
@@ -30,12 +34,31 @@ export const apiClient = {
   getOverview: () => request<ExecutiveOverviewResponse>('/overview'),
   getArchitecture: () => request<ArchitectureResponse>('/architecture'),
   getDataIntelligence: () => request<DataIntelligenceResponse>('/data-intelligence'),
+  traceRecord: (recordId: string) =>
+    request<RecordTraceResponse>(`/trace/${encodeURIComponent(recordId)}`),
   getEngineering: () => request<EngineeringWorkspaceResponse>('/engineering'),
-  runPipeline: (scenario: 'standard' | 'high_volume' | 'inject_anomaly' = 'standard') =>
+  runPipeline: (scenario: ScenarioType = 'happy_path') =>
     request<PipelineRunRecord>('/engineering/run', {
       method: 'POST',
       body: JSON.stringify({ scenario }),
     }),
+  submitApprovalAction: (
+    violationId: string,
+    action:
+      | 'dry_run_test'
+      | 'approve_quarantine_notify'
+      | 'approve_safe_replay'
+      | 'defer_investigation',
+    reviewer = 'Swati Konnuri (Data Lead)',
+    note = ''
+  ) =>
+    request<{ approval: ApprovalQueueItem; audit_event: AuditEvent }>(
+      `/approvals/${encodeURIComponent(violationId)}/action`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ action, reviewer, note }),
+      }
+    ),
   getAiBrief: () => request<AiBriefResponse>('/ai/brief'),
   queryAi: (
     question: string,
@@ -52,15 +75,15 @@ export const apiClient = {
       body: JSON.stringify({ question, analysis_type }),
     }),
   getAnalytics: (params: {
-    workstream?: string;
-    region?: string;
+    plant?: string;
+    line?: string;
     status?: string;
     days?: number;
     search?: string;
   }) => {
     const qs = new URLSearchParams();
-    if (params.workstream && params.workstream !== 'ALL') qs.set('workstream', params.workstream);
-    if (params.region && params.region !== 'ALL') qs.set('region', params.region);
+    if (params.plant && params.plant !== 'ALL') qs.set('plant', params.plant);
+    if (params.line && params.line !== 'ALL') qs.set('line', params.line);
     if (params.status && params.status !== 'ALL') qs.set('status', params.status);
     if (params.days) qs.set('days', String(params.days));
     if (params.search?.trim()) qs.set('search', params.search.trim());
@@ -69,16 +92,16 @@ export const apiClient = {
   getAnalyticsExportUrl: (
     format: 'csv' | 'json',
     params: {
-      workstream?: string;
-      region?: string;
+      plant?: string;
+      line?: string;
       status?: string;
       days?: number;
       search?: string;
     }
   ) => {
     const qs = new URLSearchParams({ format });
-    if (params.workstream && params.workstream !== 'ALL') qs.set('workstream', params.workstream);
-    if (params.region && params.region !== 'ALL') qs.set('region', params.region);
+    if (params.plant && params.plant !== 'ALL') qs.set('plant', params.plant);
+    if (params.line && params.line !== 'ALL') qs.set('line', params.line);
     if (params.status && params.status !== 'ALL') qs.set('status', params.status);
     if (params.days) qs.set('days', String(params.days));
     if (params.search?.trim()) qs.set('search', params.search.trim());

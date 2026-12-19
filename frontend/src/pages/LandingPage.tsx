@@ -28,29 +28,29 @@ interface LandingPageProps {
 const CAPABILITY_PILLARS = [
   {
     icon: Layers,
-    title: 'Medallion Engineering',
-    desc: 'Real Bronze validation, Silver deduplication & z-score anomaly enrichment, and Gold Parquet KPI rollups.',
+    title: '55% Data Engineering',
+    desc: 'Dual-format MES JSON + ERP CSV ingestion, SHA-256 idempotency, 6 YAML contract checks & immutable quarantine.',
     accent: 'bg-blue-50 text-blue-600 border-blue-200',
     topBar: 'from-blue-500 to-cyan-500',
   },
   {
     icon: BrainCircuit,
-    title: 'Grounded AI Copilot',
-    desc: 'Separates Observed Facts, Interpretations, Prioritized Actions, and Assumptions with transparent fallback.',
+    title: '15% Data Science & ML',
+    desc: 'Robust Modified Z-Score (MAD) + 4-weight Risk Score (0-100) with real Precision, Recall, F1 & attributions.',
     accent: 'bg-violet-50 text-violet-600 border-violet-200',
     topBar: 'from-violet-500 to-indigo-500',
   },
   {
     icon: Database,
-    title: 'Databricks Ready',
-    desc: 'Pluggable SQL Warehouse, Model Serving, Lakeflow DABs, and read-only preflight discovery scripts.',
+    title: '15% Analytics & BI',
+    desc: 'Plant OEE, First-Pass Yield, MES↔ERP reconciliation, Value at Risk & sortable drill-downs with CSV/JSON exports.',
     accent: 'bg-teal-50 text-teal-600 border-teal-200',
     topBar: 'from-teal-500 to-emerald-500',
   },
   {
     icon: ShieldCheck,
-    title: 'Enterprise Reliability',
-    desc: 'Full offline synthetic mode, request latency telemetry, quarantine guards, and CSV/JSON exports.',
+    title: '15% Safe-Action Ops App',
+    desc: 'Controlled fault injection lab, end-to-end sample record tracer, approval workflow & Databricks swati_konnuri SQL.',
     accent: 'bg-orange-50 text-orange-600 border-orange-200',
     topBar: 'from-orange-500 to-amber-500',
   },
@@ -62,16 +62,15 @@ export function LandingPage({
   architecture,
   onEnterWorkspace,
 }: LandingPageProps) {
-  const kpiVolume = overview?.kpis[0]?.value ?? 0;
-  const kpiSla = overview?.kpis[1]?.value ?? 0;
-  const kpiDq = overview?.kpis[3]?.value ?? 0;
+  const trustScore = overview?.kpis[0]?.value ?? 0;
+  const validatedRows = overview?.kpis[1]?.value ?? 0;
+  const f1Pct = (overview?.ml_f1_score ?? 0) * 100;
+  const reconPct = overview?.recon_match_pct ?? 0;
 
   return (
     <div className="min-h-screen light-canvas-bg relative overflow-hidden">
-      {/* Subtle architectural dot backdrop */}
       <div className="absolute inset-0 dot-grid-bg opacity-65 pointer-events-none" />
 
-      {/* Top Navigation */}
       <header className="relative z-10 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl px-6 py-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -80,20 +79,19 @@ export function LandingPage({
             </div>
             <div>
               <span className="font-display text-lg font-bold tracking-tight text-slate-900 block leading-none">
-                {meta?.brand_name ?? 'AetherIQ'}
+                {meta?.brand_name ?? 'ContractPulse'}
               </span>
               <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-blue-600">
-                {meta?.brand_subtitle ?? 'Enterprise AI & Data Intelligence'}
+                {meta?.brand_subtitle ?? 'Manufacturing Data Contract Platform • DE-075'}
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
-            {meta && (
-              <StatusBadge tone={meta.is_synthetic ? 'synthetic' : 'healthy'} pulse>
-                {meta.is_synthetic ? 'SYNTHETIC REFERENCE PACK' : 'LIVE DATA'}
-              </StatusBadge>
-            )}
+            <StatusBadge tone="synthetic" pulse>
+              SYNTHETIC MES + ERP
+            </StatusBadge>
+            <StatusBadge tone="info">Catalog: swati_konnuri</StatusBadge>
             <button
               type="button"
               onClick={() => onEnterWorkspace('overview')}
@@ -106,7 +104,6 @@ export function LandingPage({
         </div>
       </header>
 
-      {/* Hero Section */}
       <main className="relative z-10 mx-auto max-w-7xl px-6 pt-10 pb-20 space-y-14">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <motion.div
@@ -117,19 +114,19 @@ export function LandingPage({
           >
             <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white/90 px-3.5 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-blue-700 shadow-sm">
               <Zap className="h-3.5 w-3.5 text-blue-600" />
-              {meta?.hero_eyebrow ?? 'MODULAR ENTERPRISE INTELLIGENCE FOUNDATION'}
+              {meta?.hero_eyebrow ?? 'DE-075 • MANUFACTURING DATA CONTRACT ENFORCEMENT'}
             </div>
 
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-[54px] font-bold tracking-tight text-slate-900 leading-[1.08]">
-              Turn Raw Enterprise Data Into{' '}
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-[52px] font-bold tracking-tight text-slate-900 leading-[1.08]">
+              Enforce Manufacturing{' '}
               <span className="bg-gradient-to-r from-blue-600 via-violet-600 to-teal-600 bg-clip-text text-transparent">
-                Explainable Decisions
-              </span>
+                Data Contracts
+              </span>{' '}
+              With Explainable AI
             </h1>
 
             <p className="text-base sm:text-lg text-slate-600 max-w-2xl leading-relaxed">
-              {meta?.hero_description ??
-                'A production-grade Medallion Data Engineering & Grounded AI Copilot foundation built for rapid adaptation to any enterprise problem statement.'}
+              {meta?.hero_description}
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -143,90 +140,83 @@ export function LandingPage({
               </button>
               <button
                 type="button"
-                onClick={() => onEnterWorkspace('ai-center')}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-800 shadow-sm hover:border-violet-300 hover:bg-violet-50/40 transition-all"
+                onClick={() => onEnterWorkspace('engineering')}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-800 shadow-sm hover:border-orange-300 hover:bg-orange-50/40 transition-all"
               >
-                <BrainCircuit className="h-4 w-4 text-violet-600" />
-                Open AI Intelligence Center
+                <ShieldCheck className="h-4 w-4 text-orange-600" />
+                Fault Injection Lab
               </button>
               <button
                 type="button"
-                onClick={() => onEnterWorkspace('architecture')}
+                onClick={() => onEnterWorkspace('data-intelligence')}
                 className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-800 shadow-sm hover:border-teal-300 hover:bg-teal-50/40 transition-all"
               >
                 <GitBranch className="h-4 w-4 text-teal-600" />
-                Explore Pipeline Flow
+                Record Lineage Tracer
               </button>
             </div>
           </motion.div>
 
-          {/* Right: Bento Telemetry Showcase */}
           <motion.div
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.45, delay: 0.08 }}
             className="lg:col-span-5 grid grid-cols-2 gap-4"
           >
-            {/* Featured Royal Blue -> Violet Bento Card */}
             <div className="rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 p-5 text-white shadow-glowBlue">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-blue-100">
-                  Validated Rows
+                  Contract Trust
                 </span>
-                <Activity className="h-4 w-4 text-cyan-200" />
+                <ShieldCheck className="h-4 w-4 text-cyan-200" />
               </div>
               <p className="font-display text-2xl sm:text-3xl font-bold mt-2.5">
-                <AnimatedCounter value={kpiVolume} />
+                <AnimatedCounter value={trustScore} formatter={(v) => `${v.toFixed(1)}%`} />
               </p>
-              <p className="text-xs text-blue-100 mt-1.5">Silver Parquet Layer</p>
+              <p className="text-xs text-blue-100 mt-1.5">6 Declarative YAML Checks</p>
             </div>
 
             <GlassCard hover className="p-5 border-t-4 border-t-teal-500">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-mono uppercase text-slate-500">
-                  7d SLA Compliance
+                  MES ↔ ERP Match
                 </span>
                 <CheckCircle2 className="h-4 w-4 text-teal-600" />
               </div>
               <p className="font-display text-2xl sm:text-3xl font-bold text-slate-900 mt-2.5">
-                <AnimatedCounter value={kpiSla} formatter={(v) => `${v.toFixed(1)}%`} />
+                <AnimatedCounter value={reconPct} formatter={(v) => `${v.toFixed(1)}%`} />
               </p>
-              <p className="text-xs font-medium text-teal-600 mt-1.5">Gold KPI Aggregation</p>
+              <p className="text-xs font-medium text-teal-600 mt-1.5">Cross-Feed Reconciliation</p>
             </GlassCard>
 
             <GlassCard hover className="p-5 border-t-4 border-t-emerald-500">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-mono uppercase text-slate-500">
-                  Data Quality Score
+                  Validated Rows
                 </span>
-                <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                <Activity className="h-4 w-4 text-emerald-600" />
               </div>
               <p className="font-display text-2xl sm:text-3xl font-bold text-slate-900 mt-2.5">
-                <AnimatedCounter value={kpiDq} formatter={(v) => `${v.toFixed(1)}%`} />
+                <AnimatedCounter value={validatedRows} />
               </p>
-              <p className="text-xs font-medium text-emerald-600 mt-1.5">5 Active DQ Rules</p>
+              <p className="text-xs font-medium text-emerald-600 mt-1.5">SHA-256 Deduplicated</p>
             </GlassCard>
 
             <GlassCard hover className="p-5 border-t-4 border-t-violet-500">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-mono uppercase text-slate-500">
-                  AI Engine Mode
+                  ML Anomaly F1
                 </span>
                 <BrainCircuit className="h-4 w-4 text-violet-600" />
               </div>
-              <p className="font-display text-base font-bold text-slate-900 mt-2.5 leading-snug">
-                {meta?.ai_engine_mode === 'rule_based_analytical_engine'
-                  ? 'Deterministic Fallback'
-                  : 'LLM Serving'}
+              <p className="font-display text-2xl sm:text-3xl font-bold text-slate-900 mt-2.5">
+                <AnimatedCounter value={f1Pct} formatter={(v) => `${v.toFixed(1)}%`} />
               </p>
-              <p className="text-xs font-medium text-violet-600 mt-1.5">
-                Zero-Hallucination Contract
-              </p>
+              <p className="text-xs font-medium text-violet-600 mt-1.5">Robust MAD Z-Score</p>
             </GlassCard>
           </motion.div>
         </div>
 
-        {/* 4 Color-Accented Capability Pillars */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {CAPABILITY_PILLARS.map((pillar, idx) => {
             const Icon = pillar.icon;
@@ -243,16 +233,13 @@ export function LandingPage({
                 >
                   <Icon className="h-5 w-5" />
                 </div>
-                <h3 className="font-display text-base font-semibold text-slate-900">
-                  {pillar.title}
-                </h3>
+                <h3 className="font-display text-base font-bold text-slate-900">{pillar.title}</h3>
                 <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">{pillar.desc}</p>
               </GlassCard>
             );
           })}
         </div>
 
-        {/* Interactive End-to-End Architecture Preview */}
         {architecture && (
           <div className="pt-2">
             <InteractiveArchitectureFlow data={architecture} compact />

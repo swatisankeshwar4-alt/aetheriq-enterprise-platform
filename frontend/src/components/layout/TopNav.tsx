@@ -39,7 +39,7 @@ export function TopNav({
               {currentTitle}
             </h1>
             <p className="hidden sm:block text-xs text-slate-500 truncate">
-              {meta?.dataset_label ?? 'Loading telemetry workspace...'}
+              DE-075 • Scenario: <span className="font-mono font-semibold text-blue-700">{meta?.last_scenario ?? 'happy_path'}</span> • {meta?.dataset_label ?? 'Loading...'}
             </p>
           </div>
         </div>
@@ -47,8 +47,8 @@ export function TopNav({
         <div className="flex items-center gap-2 flex-wrap">
           {meta && (
             <>
-              <StatusBadge tone={meta.is_synthetic ? 'synthetic' : 'healthy'} pulse>
-                {meta.is_synthetic ? 'SYNTHETIC REFERENCE DATA' : 'LIVE WORKSPACE DATA'}
+              <StatusBadge tone="synthetic" pulse>
+                SYNTHETIC MES + ERP
               </StatusBadge>
               <StatusBadge
                 tone={
@@ -58,8 +58,8 @@ export function TopNav({
                 }
               >
                 {meta.ai_engine_mode === 'rule_based_analytical_engine'
-                  ? 'RULE-BASED ANALYTICAL ENGINE'
-                  : 'LLM ENDPOINT ACTIVE'}
+                  ? 'RULE-BASED ENGINE'
+                  : meta.databricks_ai_model}
               </StatusBadge>
             </>
           )}
@@ -71,7 +71,7 @@ export function TopNav({
             className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:brightness-110 disabled:opacity-60 transition-all"
           >
             <Play className={`h-3.5 w-3.5 ${isRunningPipeline ? 'animate-spin' : ''}`} />
-            {isRunningPipeline ? 'Running...' : 'Run Pipeline'}
+            {isRunningPipeline ? 'Running...' : 'Run Happy Path'}
           </button>
 
           <button

@@ -1,4 +1,4 @@
-"""Strict Pydantic v2 schemas for all API endpoints and data/AI contracts."""
+"""Strict Pydantic v2 schemas for DE-075 Manufacturing Data Contract Enforcement Platform."""
 
 from __future__ import annotations
 
@@ -8,6 +8,13 @@ from pydantic import BaseModel, Field
 
 Severity = Literal["info", "warning", "critical", "healthy"]
 StageStatus = Literal["healthy", "degraded", "failed", "running"]
+ScenarioType = Literal[
+    "happy_path",
+    "schema_drift",
+    "duplicate_batch",
+    "malformed_values",
+    "late_arrival_and_orphan",
+]
 
 
 class PlatformMeta(BaseModel):
@@ -22,11 +29,14 @@ class PlatformMeta(BaseModel):
     ai_engine_mode: str
     ai_engine_label: str
     databricks_configured: bool
-    databricks_serving_configured: bool
+    databricks_catalog: str
+    databricks_warehouse: str
+    databricks_ai_model: str
     last_pipeline_run_at: str
+    last_scenario: str
     starter_prompts: list[str]
-    workstreams: list[str]
-    regions: list[str]
+    plants: list[str]
+    lines: list[str]
 
 
 class KpiMetric(BaseModel):
@@ -48,7 +58,8 @@ class AlertItem(BaseModel):
     severity: Literal["critical", "warning", "info"]
     title: str
     description: str
-    workstream: str
+    line_id: str
+    root_cause_category: str
     detected_at: str
     metric_value: str
     recommended_action: str
@@ -56,12 +67,13 @@ class AlertItem(BaseModel):
 
 class TrendPoint(BaseModel):
     date: str
-    throughput: float
-    latency_ms: float
-    error_rate_pct: float
-    sla_compliance_pct: float
-    cost_usd: float
-    quality_score: float
+    units_produced: int
+    defect_rate_pct: float
+    oee_pct: float
+    avg_risk_score: float
+    freshness_lag_min: float
+    contract_pass_pct: float
+    value_at_risk_usd: float
     anomaly_count: int = 0
 
 
@@ -69,6 +81,7 @@ class ExecutiveBriefSummary(BaseModel):
     headline: str
     engine_mode: str
     engine_label: str
+    root_causes_detected: list[str]
     observed_facts: list[str]
     top_recommendations: list[str]
 
@@ -77,11 +90,14 @@ class ExecutiveOverviewResponse(BaseModel):
     is_synthetic: bool
     dataset_label: str
     solution_status: Literal["healthy", "attention_required", "degraded"]
+    last_scenario: str
     kpis: list[KpiMetric]
     performance_trend: list[TrendPoint]
     alerts: list[AlertItem]
     executive_brief: ExecutiveBriefSummary
-    workstream_health: list[dict[str, Any]]
+    line_health: list[dict[str, Any]]
+    ml_f1_score: float
+    recon_match_pct: float
 
 
 class ArchitectureStage(BaseModel):
@@ -119,8 +135,24 @@ class ArchitectureResponse(BaseModel):
     dataset_label: str
     last_run_id: str
     last_run_at: str
+    last_scenario: str
     stages: list[ArchitectureStage]
     edges: list[ArchitectureEdge]
+
+
+class DataContractSpec(BaseModel):
+    contract_id: str
+    name: str
+    version: str
+    format: str
+    producer: str
+    consumers: list[str]
+    freshness_sla_minutes: int
+    unique_key: str
+    violation_policy: str
+    status: Literal["passing", "violated", "warning"]
+    required_column_count: int
+    summary_detail: str
 
 
 class DataSourceInfo(BaseModel):
@@ -146,7 +178,7 @@ class SchemaColumn(BaseModel):
 
 
 class TableSchemaInfo(BaseModel):
-    layer: Literal["bronze", "silver", "gold"]
+    layer: Literal["bronze", "silver", "gold", "quarantine"]
     table_name: str
     row_count: int
     column_count: int
@@ -179,15 +211,36 @@ class LineageEdge(BaseModel):
     transformation: str
 
 
+class RecordTraceStep(BaseModel):
+    stage: str
+    status: Literal["passed", "quarantined", "deduplicated", "enriched", "info"]
+    summary: str
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+
+class RecordTraceResponse(BaseModel):
+    record_id: str
+    found: bool
+    final_disposition: str
+    source_file: str
+    record_hash: str
+    ingest_run_id: str
+    root_cause_category: str | None = None
+    steps: list[RecordTraceStep]
+
+
 class DataIntelligenceResponse(BaseModel):
     is_synthetic: bool
     dataset_label: str
     overall_dq_score: float
+    recon_match_pct: float
+    contracts: list[DataContractSpec]
     sources: list[DataSourceInfo]
     schemas: list[TableSchemaInfo]
     dq_rules: list[DqRuleResult]
     lineage_nodes: list[LineageNode]
     lineage_edges: list[LineageEdge]
+    sample_record_ids: list[str]
     processing_history: list[dict[str, Any]]
 
 
@@ -207,34 +260,77 @@ class PipelineRunRecord(BaseModel):
     finished_at: str
     trigger_type: str
     scenario: str
+    fault_summary: str
     status: Literal["succeeded", "succeeded_with_warnings", "failed"]
     duration_ms: float
     bronze_rows: int
+    erp_rows: int
     silver_rows: int
     gold_rows: int
     quarantined_rows: int
     duplicates_removed: int
+    late_rows: int
+    orphan_rows: int
+    recon_match_pct: float
     dq_score: float
+    root_causes_detected: list[str]
     stages: list[PipelineStageExecution]
     transformations_applied: list[str]
     errors: list[str] = Field(default_factory=list)
+
+
+class ApprovalQueueItem(BaseModel):
+    violation_id: str
+    record_id: str
+    contract_id: str
+    rule_id: str
+    severity: Literal["critical", "warning", "info"]
+    root_cause_category: str
+    line_id: str
+    plant_id: str
+    details: str
+    raw_evidence: str
+    affected_records: int
+    status: Literal["pending_approval", "dry_run_validated", "approved_quarantine", "approved_replay", "deferred"]
+    last_action_by: str | None = None
+    last_action_note: str | None = None
+    updated_at: str
+
+
+class ApprovalActionRequest(BaseModel):
+    action: Literal["dry_run_test", "approve_quarantine_notify", "approve_safe_replay", "defer_investigation"]
+    reviewer: str = Field(default="Swati Konnuri (Data Lead)", min_length=2, max_length=120)
+    note: str = Field(default="", max_length=500)
+
+
+class AuditEvent(BaseModel):
+    audit_id: str
+    timestamp: str
+    actor: str
+    action_type: str
+    target_id: str
+    outcome: str
+    details: str
 
 
 class EngineeringWorkspaceResponse(BaseModel):
     is_synthetic: bool
     dataset_label: str
     active_pipeline_name: str
+    last_scenario: str
     total_runs: int
     success_rate_pct: float
     avg_duration_ms: float
     total_records_processed: int
     runs: list[PipelineRunRecord]
+    approvals: list[ApprovalQueueItem]
+    audit_trail: list[AuditEvent]
     quarantined_samples: list[dict[str, Any]]
     volume_trend: list[dict[str, Any]]
 
 
 class RunPipelineRequest(BaseModel):
-    scenario: Literal["standard", "high_volume", "inject_anomaly"] = "standard"
+    scenario: ScenarioType = "happy_path"
 
 
 class EvidenceFact(BaseModel):
@@ -251,6 +347,32 @@ class ActionRecommendation(BaseModel):
     expected_impact: str
     effort: Literal["Low", "Medium", "High"]
     supporting_metric: str
+
+
+class MlValidationSummary(BaseModel):
+    model_name: str
+    z_threshold: float
+    weights: dict[str, float]
+    precision: float
+    recall: float
+    f1_score: float
+    accuracy: float
+    tp: int
+    fp: int
+    tn: int
+    fn: int
+    total_evaluated: int
+    top_risk_record_id: str = ""
+    top_risk_line_id: str = ""
+    top_risk_score: float = 0.0
+    top_risk_feature: str = ""
+
+
+class FeatureAttribution(BaseModel):
+    component: str
+    contribution_pts: float
+    max_pts: float
+    detail: str
 
 
 class AiAnalysisResponse(BaseModel):
@@ -273,6 +395,8 @@ class AiBriefResponse(BaseModel):
     engine_mode: str
     engine_label: str
     starter_prompts: list[str]
+    ml_validation: MlValidationSummary
+    top_feature_attributions: list[FeatureAttribution]
     executive_summary: AiAnalysisResponse
     root_cause_analysis: AiAnalysisResponse
     anomaly_explanation: AiAnalysisResponse
@@ -292,16 +416,20 @@ class AiQueryRequest(BaseModel):
 
 
 class AnalyticsRecord(BaseModel):
+    record_id: str
     event_date: str
-    workstream: str
-    region: str
-    records_processed: int
-    throughput_rps: float
-    avg_latency_ms: float
-    error_rate_pct: float
-    sla_compliance_pct: float
-    cost_usd: float
-    quality_score: float
+    plant_id: str
+    line_id: str
+    work_order_id: str
+    units_produced: int
+    defect_units: int
+    defect_rate_pct: float
+    temperature_c: float
+    vibration_mm_s: float
+    oee_pct: float
+    freshness_lag_min: float
+    risk_score: float
+    order_value_usd: float
     is_anomaly: bool
     status: str
 
@@ -309,12 +437,12 @@ class AnalyticsRecord(BaseModel):
 class AnalyticsStudioResponse(BaseModel):
     is_synthetic: bool
     dataset_label: str
-    available_workstreams: list[str]
-    available_regions: list[str]
+    available_plants: list[str]
+    available_lines: list[str]
     total_matching_rows: int
     summary_stats: dict[str, Any]
     time_series: list[TrendPoint]
-    workstream_comparison: list[dict[str, Any]]
+    line_comparison: list[dict[str, Any]]
     records: list[AnalyticsRecord]
 
 
@@ -350,6 +478,9 @@ class SystemHealthResponse(BaseModel):
     is_synthetic: bool
     ai_engine_mode: str
     ai_engine_label: str
+    databricks_catalog: str
+    databricks_warehouse: str
+    databricks_ai_model: str
     components: list[HealthComponent]
     dq_trend: list[dict[str, Any]]
     error_logs: list[ErrorLogEntry]

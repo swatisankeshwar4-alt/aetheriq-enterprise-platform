@@ -1,0 +1,117 @@
+version: "1.0"
+domain: "Manufacturing (DE-075)"
+catalog_target: "swati_konnuri"
+
+contracts:
+  - contract_id: "mes_machine_telemetry_v1"
+    name: "MES Machine Telemetry Feed"
+    version: "1.2.0"
+    format: "JSON"
+    producer: "MES-Edge-Gateway"
+    consumers:
+      - "Plant-Ops-BI"
+      - "Quality-Risk-ML"
+    freshness_sla_minutes: 60
+    unique_key: "record_id"
+    allow_extra_columns: false
+    violation_policy: "QUARANTINE_AND_ALERT"
+    required_columns:
+      record_id: "string"
+      batch_id: "string"
+      event_timestamp: "datetime"
+      ingested_at: "datetime"
+      plant_id: "string"
+      line_id: "string"
+      work_order_id: "string"
+      sku_code: "string"
+      units_produced: "int"
+      defect_units: "int"
+      cycle_time_sec: "float"
+      temperature_c: "float"
+      vibration_mm_s: "float"
+      oee_pct: "float"
+      producer_system: "string"
+    non_null_columns:
+      - "record_id"
+      - "event_timestamp"
+      - "plant_id"
+      - "line_id"
+      - "work_order_id"
+      - "sku_code"
+    numeric_bounds:
+      units_produced:
+        min: 0
+        max: 5000
+      defect_units:
+        min: 0
+        max: 2500
+      cycle_time_sec:
+        min: 1.0
+        max: 600.0
+      temperature_c:
+        min: 10.0
+        max: 140.0
+      vibration_mm_s:
+        min: 0.0
+        max: 25.0
+      oee_pct:
+        min: 0.0
+        max: 100.0
+
+  - contract_id: "erp_work_orders_v1"
+    name: "ERP Production Work Orders"
+    version: "1.1.0"
+    format: "CSV"
+    producer: "SAP-ERP-Manufacturing"
+    consumers:
+      - "MES-Reconciliation"
+      - "Finance-BI"
+    freshness_sla_minutes: 120
+    unique_key: "work_order_id"
+    allow_extra_columns: false
+    violation_policy: "QUARANTINE_AND_ALERT"
+    required_columns:
+      work_order_id: "string"
+      plant_id: "string"
+      line_id: "string"
+      sku_code: "string"
+      planned_units: "int"
+      unit_cost_usd: "float"
+      due_date: "string"
+      customer_tier: "string"
+      contract_sla_hours: "int"
+      order_status: "string"
+    non_null_columns:
+      - "work_order_id"
+      - "plant_id"
+      - "line_id"
+      - "sku_code"
+      - "planned_units"
+      - "unit_cost_usd"
+    numeric_bounds:
+      planned_units:
+        min: 1
+        max: 50000
+      unit_cost_usd:
+        min: 0.5
+        max: 25000.0
+
+  - contract_id: "mes_erp_reconciliation_v1"
+    name: "MES <-> ERP Cross-Feed Reconciliation"
+    version: "1.0.0"
+    format: "JOIN (JSON <-> CSV)"
+    producer: "Lakehouse-Contract-Gate"
+    consumers:
+      - "Executive-BI"
+      - "Compliance-Audit"
+    freshness_sla_minutes: 60
+    unique_key: "work_order_id"
+    min_match_rate_pct: 98.0
+    violation_policy: "FLAG_AND_HOLD_DOWNSTREAM"
+    required_columns:
+      work_order_id: "string"
+      units_produced: "int"
+      planned_units: "int"
+    non_null_columns:
+      - "work_order_id"
+    numeric_bounds: {}

@@ -1,28 +1,21 @@
-# Databricks Asset Bundle (DABs) Starter Template
-# Update catalog, schema, and target workspace host ONLY after running workspace_preflight.py tomorrow.
+# Databricks Asset Bundle (DABs) — DE-075 Manufacturing Data Contract Enforcement
 bundle:
-  name: aetheriq-enterprise-platform
+  name: de075-contractpulse-manufacturing
 
 variables:
   catalog:
-    description: Target Unity Catalog name (confirm after preflight inspection)
-    default: main
+    description: Assigned participant Unity Catalog
+    default: swati_konnuri
   schema:
-    description: Target schema name
-    default: aetheriq_dev
-
-resources:
-  pipelines:
-    aetheriq_medallion_pipeline:
-      name: "[${bundle.target}] AetherIQ Medallion Pipeline"
-      catalog: ${var.catalog}
-      target: ${var.schema}
-      serverless: true
-      libraries:
-        - file:
-            path: ./pipelines/medallion_pipeline.py
+    description: Target schema for DE-075 lakehouse objects
+    default: de075_silver
+  warehouse_name:
+    description: Assigned serverless SQL warehouse (2X-Small)
+    default: swati_konnuri
 
 targets:
   dev:
     mode: development
     default: true
+    workspace:
+      host: https://diggibyte.databricks.com

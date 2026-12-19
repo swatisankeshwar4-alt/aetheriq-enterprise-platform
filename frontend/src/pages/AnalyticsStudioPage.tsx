@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { ArrowDownUp, Download, Filter, Search } from 'lucide-react';
+import { ArrowDownUp, Download, Filter, GitBranch, Search } from 'lucide-react';
 import type { AnalyticsRecord, AnalyticsStudioResponse } from '../types/api';
 import { apiClient } from '../api/client';
 import { GlassCard } from '../components/ui/GlassCard';
@@ -28,41 +28,47 @@ import {
 
 type SortKey =
   | 'event_date'
-  | 'workstream'
-  | 'records_processed'
-  | 'avg_latency_ms'
-  | 'error_rate_pct'
-  | 'sla_compliance_pct'
-  | 'cost_usd';
+  | 'line_id'
+  | 'units_produced'
+  | 'defect_rate_pct'
+  | 'oee_pct'
+  | 'freshness_lag_min'
+  | 'risk_score';
 
-export function AnalyticsStudioPage({ initialData }: { initialData: AnalyticsStudioResponse }) {
+export function AnalyticsStudioPage({
+  initialData,
+  onTraceRecord,
+}: {
+  initialData: AnalyticsStudioResponse;
+  onTraceRecord: (recordId: string) => void;
+}) {
   const [data, setData] = useState<AnalyticsStudioResponse>(initialData);
-  const [workstream, setWorkstream] = useState<string>('ALL');
-  const [region, setRegion] = useState<string>('ALL');
-  const [status, setStatus] = useState<string>('ALL');
-  const [days, setDays] = useState<number>(30);
-  const [search, setSearch] = useState<string>('');
+  const [plant, setPlant] = useState('ALL');
+  const [line, setLine] = useState('ALL');
+  const [status, setStatus] = useState('ALL');
+  const [days, setDays] = useState(30);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const [sortKey, setSortKey] = useState<SortKey>('event_date');
-  const [sortAsc, setSortAsc] = useState<boolean>(false);
+  const [sortKey, setSortKey] = useState<SortKey>('risk_score');
+  const [sortAsc, setSortAsc] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    const fetchFiltered = async () => {
+    const load = async () => {
       setLoading(true);
       try {
-        const res = await apiClient.getAnalytics({ workstream, region, status, days, search });
+        const res = await apiClient.getAnalytics({ plant, line, status, days, search });
         if (!cancelled) setData(res);
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
-    void fetchFiltered();
+    void load();
     return () => {
       cancelled = true;
     };
-  }, [workstream, region, status, days, search]);
+  }, [plant, line, status, days, search]);
 
   const sortedRecords = useMemo(() => {
     const copy = [...data.records];
@@ -72,86 +78,51 @@ export function AnalyticsStudioPage({ initialData }: { initialData: AnalyticsStu
       if (typeof av === 'number' && typeof bv === 'number') {
         return sortAsc ? av - bv : bv - av;
       }
-      return sortAsc
-        ? String(av).localeCompare(String(bv))
-        : String(bv).localeCompare(String(av));
+      return sortAsc ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
     });
     return copy;
   }, [data.records, sortKey, sortAsc]);
 
   const toggleSort = (key: SortKey) => {
-    if (sortKey === key) {
-      setSortAsc((prev) => !prev);
-    } else {
+    if (sortKey === key) setSortAsc((p) => !p);
+    else {
       setSortKey(key);
       setSortAsc(false);
     }
   };
 
-  const filterParams = { workstream, region, status, days, search };
+  const params = { plant, line, status, days, search };
 
   return (
     <div className="space-y-6">
-      {/* Floating White Filter & Export Bar */}
       <GlassCard className="p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600 mr-1">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
               <Filter className="h-3.5 w-3.5 text-blue-600" />
               <span>Filters</span>
             </div>
 
-            <select
-              value={workstream}
-              onChange={(e) => setWorkstream(e.target.value)}
-              aria-label="Filter by workstream"
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 focus:bg-white focus:border-blue-400 focus:outline-none"
-            >
-              <option value="ALL">All Workstreams</option>
-              {data.available_workstreams.map((ws) => (
-                <option key={ws} value={ws}>
-                  {ws}
-                </option>
-              ))}
+            <select value={plant} onChange={(e) => setPlant(e.target.value)} aria-label="Filter by plant" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800">
+              <option value="ALL">All Plants</option>
+              {data.available_plants.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
 
-            <select
-              value={region}
-              onChange={(e) => setRegion(e.target.value)}
-              aria-label="Filter by region"
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 focus:bg-white focus:border-blue-400 focus:outline-none"
-            >
-              <option value="ALL">All Regions</option>
-              {data.available_regions.map((reg) => (
-                <option key={reg} value={reg}>
-                  {reg}
-                </option>
-              ))}
+            <select value={line} onChange={(e) => setLine(e.target.value)} aria-label="Filter by line" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800">
+              <option value="ALL">All Lines</option>
+              {data.available_lines.map((l) => <option key={l} value={l}>{l}</option>)}
             </select>
 
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              aria-label="Filter by status"
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 focus:bg-white focus:border-blue-400 focus:outline-none"
-            >
+            <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by status" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800">
               <option value="ALL">All Statuses</option>
               <option value="healthy">Healthy</option>
               <option value="warning">Warning</option>
               <option value="critical">Critical</option>
             </select>
 
-            {/* Timeframe Pill Selector */}
             <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-0.5">
-              {[7, 14, 30, 45].map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setDays(d)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
-                    days === d ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600'
-                  }`}
-                >
+              {[7, 14, 30].map((d) => (
+                <button key={d} type="button" onClick={() => setDays(d)} className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${days === d ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600'}`}>
                   {d}D
                 </button>
               ))}
@@ -159,49 +130,32 @@ export function AnalyticsStudioPage({ initialData }: { initialData: AnalyticsStu
 
             <div className="relative">
               <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search slices..."
-                className="rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-blue-400 focus:outline-none"
-              />
+              <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search record / WO..." className="rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-slate-800" />
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <a
-              href={apiClient.getAnalyticsExportUrl('csv', filterParams)}
-              download
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 transition-colors"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Export CSV
+            <a href={apiClient.getAnalyticsExportUrl('csv', params)} download className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700">
+              <Download className="h-3.5 w-3.5" /> Export CSV
             </a>
-            <a
-              href={apiClient.getAnalyticsExportUrl('json', filterParams)}
-              download
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-700 transition-colors"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Export JSON
+            <a href={apiClient.getAnalyticsExportUrl('json', params)} download className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-300">
+              <Download className="h-3.5 w-3.5" /> Export JSON
             </a>
           </div>
         </div>
       </GlassCard>
 
-      {/* 5 Color-Accented Summary Tiles */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         {[
-          { label: 'Matching Slices', value: data.total_matching_rows.toLocaleString(), border: 'border-t-blue-500' },
-          { label: 'Filtered Volume', value: data.summary_stats.total_records.toLocaleString(), border: 'border-t-indigo-500' },
-          { label: 'Mean SLA', value: `${data.summary_stats.avg_sla}%`, border: 'border-t-emerald-500' },
-          { label: 'Mean Latency', value: `${data.summary_stats.avg_latency} ms`, border: 'border-t-teal-500' },
-          { label: 'Filtered Spend', value: `$${data.summary_stats.total_cost.toLocaleString()}`, border: 'border-t-orange-500' },
-        ].map((stat) => (
-          <GlassCard key={stat.label} className={`p-4 border-t-4 ${stat.border}`}>
-            <span className="text-xs font-medium text-slate-500">{stat.label}</span>
-            <p className="font-display text-xl font-bold text-slate-900 mt-1">{stat.value}</p>
+          { label: 'Total Units', value: data.summary_stats.total_units.toLocaleString(), b: 'border-t-blue-500' },
+          { label: 'Avg OEE', value: `${data.summary_stats.avg_oee}%`, b: 'border-t-emerald-500' },
+          { label: 'Defect Rate', value: `${data.summary_stats.avg_defect_pct}%`, b: 'border-t-orange-500' },
+          { label: 'Avg ML Risk', value: `${data.summary_stats.avg_risk}/100`, b: 'border-t-violet-500' },
+          { label: 'Value at Risk', value: `$${data.summary_stats.value_at_risk.toLocaleString()}`, b: 'border-t-rose-500' },
+        ].map((s) => (
+          <GlassCard key={s.label} className={`p-4 border-t-4 ${s.b}`}>
+            <span className="text-xs font-medium text-slate-500">{s.label}</span>
+            <p className="font-display text-xl font-bold text-slate-900 mt-1">{s.value}</p>
           </GlassCard>
         ))}
       </div>
@@ -210,75 +164,41 @@ export function AnalyticsStudioPage({ initialData }: { initialData: AnalyticsStu
         <SkeletonLoader rows={4} />
       ) : (
         <>
-          {/* Multi-Color Charts */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
             <GlassCard className="xl:col-span-7 p-5">
-              <h3 className="font-display text-base font-bold text-slate-900 mb-1">
-                Filtered Cost & Error Rate Trend
+              <h3 className="font-display text-base font-bold text-slate-900 mb-3">
+                Daily OEE (%) vs Defect Rate (%) Trend
               </h3>
-              <p className="text-xs text-slate-500 mb-4">
-                Daily compute cost (USD) vs mean error rate (%)
-              </p>
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={data.time_series}>
                     <CartesianGrid strokeDasharray="3 3" stroke={LIGHT_GRID_STROKE} />
-                    <XAxis
-                      dataKey="date"
-                      tick={LIGHT_AXIS_TICK}
-                      tickFormatter={(v: string) => v.slice(5)}
-                    />
-                    <YAxis yAxisId="left" tick={LIGHT_AXIS_TICK} />
+                    <XAxis dataKey="date" tick={LIGHT_AXIS_TICK} tickFormatter={(v: string) => v.slice(5)} />
+                    <YAxis yAxisId="left" domain={[55, 100]} tick={LIGHT_AXIS_TICK} />
                     <YAxis yAxisId="right" orientation="right" tick={LIGHT_AXIS_TICK} />
                     <Tooltip contentStyle={LIGHT_TOOLTIP_STYLE} />
                     <Legend wrapperStyle={{ fontSize: '12px' }} />
-                    <Line
-                      yAxisId="left"
-                      type="monotone"
-                      dataKey="cost_usd"
-                      name="Cost ($)"
-                      stroke={CHART_COLORS.violet}
-                      strokeWidth={2.2}
-                      dot={false}
-                    />
-                    <Line
-                      yAxisId="right"
-                      type="monotone"
-                      dataKey="error_rate_pct"
-                      name="Error Rate (%)"
-                      stroke={CHART_COLORS.orange}
-                      strokeWidth={2.2}
-                      dot={false}
-                    />
+                    <Line yAxisId="left" type="monotone" dataKey="oee_pct" name="OEE (%)" stroke={CHART_COLORS.blue} strokeWidth={2.2} dot={false} />
+                    <Line yAxisId="right" type="monotone" dataKey="defect_rate_pct" name="Defect Rate (%)" stroke={CHART_COLORS.orange} strokeWidth={2.2} dot={false} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
             </GlassCard>
 
             <GlassCard className="xl:col-span-5 p-5">
-              <h3 className="font-display text-base font-bold text-slate-900 mb-1">
-                Cost by Workstream (USD)
+              <h3 className="font-display text-base font-bold text-slate-900 mb-3">
+                Value at Risk by Production Line (USD)
               </h3>
-              <p className="text-xs text-slate-500 mb-4">
-                Drill-down comparison across active filter selection
-              </p>
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.workstream_comparison}>
+                  <BarChart data={data.line_comparison}>
                     <CartesianGrid strokeDasharray="3 3" stroke={LIGHT_GRID_STROKE} />
-                    <XAxis
-                      dataKey="workstream"
-                      tick={LIGHT_AXIS_TICK}
-                      tickFormatter={(v: string) => v.split(' ')[0]}
-                    />
+                    <XAxis dataKey="line_id" tick={LIGHT_AXIS_TICK} tickFormatter={(v: string) => v.split('-')[0]} />
                     <YAxis tick={LIGHT_AXIS_TICK} />
                     <Tooltip contentStyle={LIGHT_TOOLTIP_STYLE} />
-                    <Bar dataKey="cost_usd" name="Spend ($)" radius={[8, 8, 0, 0]}>
-                      {data.workstream_comparison.map((_, index) => (
-                        <Cell
-                          key={`ws-cost-${index}`}
-                          fill={MULTI_SERIES_PALETTE[index % MULTI_SERIES_PALETTE.length]}
-                        />
+                    <Bar dataKey="value_at_risk_usd" name="Value at Risk ($)" radius={[8, 8, 0, 0]}>
+                      {data.line_comparison.map((_, idx) => (
+                        <Cell key={`var-${idx}`} fill={MULTI_SERIES_PALETTE[idx % MULTI_SERIES_PALETTE.length]} />
                       ))}
                     </Bar>
                   </BarChart>
@@ -287,92 +207,66 @@ export function AnalyticsStudioPage({ initialData }: { initialData: AnalyticsStu
             </GlassCard>
           </div>
 
-          {/* Sortable Interactive Drill-Down Table */}
           <GlassCard className="p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h3 className="font-display text-base font-bold text-slate-900">
-                Silver Telemetry Records ({sortedRecords.length} shown of {data.total_matching_rows})
+                Manufacturing Events & Risk Table ({sortedRecords.length} of {data.total_matching_rows})
               </h3>
-              <span className="text-xs text-slate-500">Click column headers to sort</span>
+              <span className="text-xs text-slate-500">Click column headers to sort • Click Trace to inspect full lineage</span>
             </div>
             <div className="overflow-x-auto max-h-96">
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-600 font-mono uppercase">
                   <tr>
-                    {(
-                      [
-                        { key: 'event_date', label: 'Date' },
-                        { key: 'workstream', label: 'Workstream' },
-                        { key: null, label: 'Region' },
-                        { key: 'records_processed', label: 'Records' },
-                        { key: 'avg_latency_ms', label: 'Latency' },
-                        { key: 'error_rate_pct', label: 'Error %' },
-                        { key: 'sla_compliance_pct', label: 'SLA %' },
-                        { key: 'cost_usd', label: 'Cost' },
-                        { key: null, label: 'Status' },
-                      ] as const
-                    ).map((col) => (
-                      <th key={col.label} className="py-2.5 pr-4">
-                        {col.key ? (
-                          <button
-                            type="button"
-                            onClick={() => toggleSort(col.key)}
-                            className="inline-flex items-center gap-1 hover:text-blue-700 font-semibold"
-                          >
-                            <span>{col.label}</span>
-                            <ArrowDownUp className="h-3 w-3 opacity-60" />
-                          </button>
-                        ) : (
-                          <span>{col.label}</span>
-                        )}
-                      </th>
-                    ))}
+                    <th className="py-2 pr-3">Record ID</th>
+                    <th className="py-2 pr-3">
+                      <button type="button" onClick={() => toggleSort('event_date')} className="inline-flex items-center gap-1 font-semibold hover:text-blue-700">Date <ArrowDownUp className="h-3 w-3" /></button>
+                    </th>
+                    <th className="py-2 pr-3">
+                      <button type="button" onClick={() => toggleSort('line_id')} className="inline-flex items-center gap-1 font-semibold hover:text-blue-700">Line <ArrowDownUp className="h-3 w-3" /></button>
+                    </th>
+                    <th className="py-2 pr-3">
+                      <button type="button" onClick={() => toggleSort('units_produced')} className="inline-flex items-center gap-1 font-semibold hover:text-blue-700">Units <ArrowDownUp className="h-3 w-3" /></button>
+                    </th>
+                    <th className="py-2 pr-3">
+                      <button type="button" onClick={() => toggleSort('defect_rate_pct')} className="inline-flex items-center gap-1 font-semibold hover:text-blue-700">Defect% <ArrowDownUp className="h-3 w-3" /></button>
+                    </th>
+                    <th className="py-2 pr-3">
+                      <button type="button" onClick={() => toggleSort('oee_pct')} className="inline-flex items-center gap-1 font-semibold hover:text-blue-700">OEE% <ArrowDownUp className="h-3 w-3" /></button>
+                    </th>
+                    <th className="py-2 pr-3">
+                      <button type="button" onClick={() => toggleSort('risk_score')} className="inline-flex items-center gap-1 font-semibold hover:text-blue-700">Risk <ArrowDownUp className="h-3 w-3" /></button>
+                    </th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2">Lineage</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-mono">
-                  {sortedRecords.map((r, i) => (
-                    <tr
-                      key={`${r.event_date}-${r.workstream}-${i}`}
-                      className="hover:bg-blue-50/35 transition-colors"
-                    >
-                      <td className="py-2.5 pr-4 text-slate-700">{r.event_date}</td>
-                      <td className="py-2.5 pr-4 font-sans font-semibold text-slate-900">
-                        {r.workstream}
-                      </td>
-                      <td className="py-2.5 pr-4 text-slate-500">{r.region}</td>
-                      <td className="py-2.5 pr-4 text-slate-800">
-                        {r.records_processed.toLocaleString()}
-                      </td>
-                      <td className="py-2.5 pr-4 text-teal-700 font-semibold">
-                        {r.avg_latency_ms}ms
-                      </td>
-                      <td className="py-2.5 pr-4 text-slate-700">{r.error_rate_pct}%</td>
-                      <td className="py-2.5 pr-4 text-slate-800 font-semibold">
-                        {r.sla_compliance_pct}%
-                      </td>
-                      <td className="py-2.5 pr-4 text-slate-800">${r.cost_usd}</td>
-                      <td className="py-2.5">
-                        <StatusBadge
-                          tone={
-                            r.status === 'healthy'
-                              ? 'healthy'
-                              : r.status === 'warning'
-                              ? 'warning'
-                              : 'critical'
-                          }
-                        >
+                  {sortedRecords.map((r) => (
+                    <tr key={r.record_id} className="hover:bg-blue-50/35">
+                      <td className="py-2 pr-3 font-semibold text-blue-700">{r.record_id}</td>
+                      <td className="py-2 pr-3 text-slate-600">{r.event_date}</td>
+                      <td className="py-2 pr-3 font-sans font-medium text-slate-900">{r.line_id}</td>
+                      <td className="py-2 pr-3 text-slate-800">{r.units_produced}</td>
+                      <td className="py-2 pr-3 text-slate-700">{r.defect_rate_pct}%</td>
+                      <td className="py-2 pr-3 text-teal-700 font-semibold">{r.oee_pct}%</td>
+                      <td className="py-2 pr-3 font-bold text-slate-900">{r.risk_score}</td>
+                      <td className="py-2 pr-3">
+                        <StatusBadge tone={r.status === 'healthy' ? 'healthy' : r.status === 'warning' ? 'warning' : 'critical'}>
                           {r.status}
                         </StatusBadge>
                       </td>
-                    </tr>
-                  ))}
-                  {sortedRecords.length === 0 && (
-                    <tr>
-                      <td colSpan={9} className="py-10 text-center text-slate-500 font-sans">
-                        No telemetry slices match your current filter selection.
+                      <td className="py-2">
+                        <button
+                          type="button"
+                          onClick={() => onTraceRecord(r.record_id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-sans font-semibold text-blue-700 hover:bg-blue-100"
+                        >
+                          <GitBranch className="h-3 w-3" /> Trace
+                        </button>
                       </td>
                     </tr>
-                  )}
+                  ))}
                 </tbody>
               </table>
             </div>

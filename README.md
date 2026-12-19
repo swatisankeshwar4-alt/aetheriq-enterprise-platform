@@ -1,39 +1,34 @@
-# AetherIQ — Reusable Enterprise AI & Data Intelligence Platform
+# ContractPulse — DE-075: Manufacturing Data Contract Enforcement
 
-A production-grade, modular **Data Engineering + Grounded AI Copilot** starter product designed to adapt cleanly to any enterprise hackathon problem statement.
+**Diggibyte AI Day Hackathon Submission**
+**Effort Mix**: Data Engineering (55%) | Data Science (15%) | Data Analytics & BI (15%) | Development (15%)
 
-## Architecture Overview
+---
 
-```
-Source Systems (Telemetry / CSV / REST / Databricks SQL)
-        │
-        ▼
-Ingestion Layer (BaseIngestor Connectors)
-        │
-        ▼
-Bronze & Validation (Parquet + 5 Automated DQ Rules + Quarantine Guard)
-        │
-        ▼
-Silver Transform (Deduplication + Null Imputation + Z-Score Anomaly Engine)
-        │
-        ▼
-Gold Serving (Daily KPIs + Workstream Rollups)
-        │
-        ▼
-Grounded AI & React UI (Databricks Serving / OpenAI / Transparent Deterministic Fallback)
-```
+## Problem Solved
+Manufacturing teams rely on distributed **MES JSON machine telemetry** and **SAP ERP CSV work orders**. Manual spreadsheet checks delay detection of schema drift, duplicate retries, malformed sensor readings, late arrivals, and orphan work orders — eroding trust in plant OEE and financial reporting.
 
-## Key Capabilities
+**ContractPulse** delivers an end-to-end, reproducible Medallion lakehouse platform with:
+1. **Multi-Format Ingestion**: Reads real `data/sources/mes_machine_telemetry.json` (JSON) and `data/sources/erp_work_orders.csv` (CSV), stamping `_ingest_run_id` and SHA-256 `_record_hash`.
+2. **Metadata-Driven Contract Enforcement (`backend/contracts/manufacturing_contracts.yaml`)**: Evaluates 6 checks (**Schema**, **Completeness**, **Uniqueness/Idempotency**, **Range Bounds**, **Freshness SLA <= 60m**, **MES↔ERP Reconciliation >= 98%**).
+3. **Immutable Bronze + Quarantine**: Zero silent data loss; bad records are routed to Quarantine with raw JSON evidence and tagged by root-cause category (`SCHEMA_EVOLUTION`, `SOURCE_DATA_DEFECT`, `TRANSIENT_TECHNICAL_RETRY`, `DOWNSTREAM_DEPENDENCY`).
+4. **Explainable Data Science (`backend/data_science/anomaly_risk_model.py`)**: Per-line **Robust Modified Z-Score (Median + MAD)** + documented 4-weight **Composite Operational Risk Score (0–100)** with per-feature attribution and real **Precision / Recall / F1 / Confusion Matrix** validation.
+5. **Grounded AI Incident Explainer**: Connects to **Diggibyte Databricks AI Gateway** (`system.ai.claude-haiku-5-5`, budget-capped with `max_tokens=900` under the \$40 cap) or falls back transparently to a deterministic **Rule-Based Analytical Engine**.
+6. **Operational App & Safe-Action Approvals**: Interactive **Fault Injection Lab** (5 scenarios), **End-to-End Sample Record Lineage Tracer**, **Controlled Safe-Action Approval Queue** (dry-run test, approve quarantine, safe replay, defer — never deletes Bronze evidence), sortable Analytics Studio, and CSV/JSON exports.
 
-1. **Premium Dual-Theme UI**: Dark obsidian/navy default with electric blue, violet, and cyan accents + Light mode toggle, Framer Motion animations (`reducedMotion="user"` respected), animated KPI counters, and Recharts visualizations.
-2. **Interactive End-to-End Architecture Flow**: Click any of the 6 pipeline stages to inspect input/output schemas, sample payloads, latency, throughput, and errors.
-3. **Real Local Medallion Pipeline**: Executes actual Pandas + PyArrow Bronze -> Silver -> Gold transforms, deduplicates records, quarantines out-of-bounds payloads, and writes Parquet snapshots.
-4. **Grounded AI Intelligence Center**: Strictly separates **Observed Facts** (with layer citations), **Interpretations**, **Prioritized Recommendations (P0/P1/P2)**, and **Assumptions**. Automatically integrates Databricks Model Serving or OpenAI when configured, and falls back transparently to a **Rule-Based Analytical Engine** (never mislabeled as an LLM).
-5. **Databricks Workspace Readiness**: Includes read-only `databricks/workspace_preflight.py`, DABs `databricks/databricks.yml`, and Lakeflow `medallion_pipeline.py` / SQL templates for rapid workspace connection tomorrow.
+---
 
-## Running Locally
+## Explicit Assumptions
+- All data is **100% synthetic manufacturing telemetry** (zero real customer, employee, or confidential production data).
+- Freshness SLA defaults to `60 min` (MES JSON) and `120 min` (ERP CSV); reconciliation threshold defaults to `98%`.
+- ML Precision/Recall/F1 are evaluated against deterministic injected `_ground_truth_anomaly` labels inside the synthetic feed.
+- Recoverable business value assumes 42% reduction in scrap/SLA penalty exposure from early intervention.
 
-### 1. Run Verification Suite
+---
+
+## Quick Reproduction (Local)
+
+### 1. Run Backend Tests & Frontend Build
 ```powershell
 .\scripts\test.ps1
 ```
@@ -43,17 +38,22 @@ Grounded AI & React UI (Databricks Serving / OpenAI / Transparent Deterministic 
 .\scripts\start.ps1
 ```
 
-### 3. Package Submission ZIP
-```powershell
-.\scripts\package_zip.ps1
-```
-
-## Adapting Tomorrow When Problem Statement Arrives
-
-1. Run read-only preflight discovery once workspace profile is assigned:
+### 3. Optional: Connect Live Databricks (`swati_konnuri`)
+1. Copy `.env.example` → `.env` and add `DATABRICKS_TOKEN` (with `ai-gateway` & SQL scopes) and `DATABRICKS_SQL_WAREHOUSE_ID`.
+2. Deploy Delta schemas/tables/reconciliation view into `swati_konnuri`:
    ```powershell
-   python3.14.exe databricks/workspace_preflight.py --profile <PROFILE>
+   python3.14.exe databricks/deploy_to_databricks.py
    ```
-2. Update `backend/config/domain_config.py` with the assigned industry branding, workstreams/entities, KPI metadata, and AI starter prompts.
-3. Point `backend/data_engineering/ingestion.py` (`DatabricksSqlIngestor` or `CsvJsonIngestor`) to the real dataset and adjust validation rules in `backend/data_engineering/validation.py`.
-4. Configure `.env` with `DATABRICKS_SERVING_ENDPOINT` (or `OPENAI_API_KEY`) to activate live LLM synthesis while retaining deterministic fallback reliability.
+3. Run or import `databricks/notebooks/de075_medallion_pipeline.py` and `databricks/sql/de075_lakehouse_setup.sql` inside Diggibyte Databricks.
+
+---
+
+## Project Structure
+- `backend/contracts/manufacturing_contracts.yaml` — Declarative producer-consumer YAML contracts
+- `backend/data_engineering/` — Multi-format JSON+CSV generator, ingestor, contract gate, Medallion executor, lineage tracer & approval store
+- `backend/data_science/anomaly_risk_model.py` — Modified Z-Score (MAD) + 4-weight risk scorer + validation metrics
+- `backend/ai/` — Databricks AI Gateway (`system.ai.claude-haiku-5-5`) + grounded incident explainer + deterministic fallback
+- `backend/api/routes.py` — FastAPI REST endpoints (`/api/v1/*`)
+- `databricks/` — `swati_konnuri` SQL DDL + `ai_summarize()` example, PySpark notebook, DABs `databricks.yml`, deploy helper
+- `frontend/` — Premium light-theme React + TypeScript + Tailwind + Framer Motion + Recharts UI
+- `tests/` — Unit & integration tests covering all 5 fault scenarios, idempotency, ML metrics, tracer, approvals, and exports

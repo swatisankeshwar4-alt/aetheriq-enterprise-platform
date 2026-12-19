@@ -1,8 +1,4 @@
-"""Single source of truth for domain branding, entities, KPIs, and stage templates.
-
-Swap or extend this configuration when adapting AetherIQ to a specific hackathon
-problem statement without rewriting the core architecture.
-"""
+"""Single source of truth for DE-075 Manufacturing Data Contract Enforcement branding & entities."""
 
 from __future__ import annotations
 
@@ -11,80 +7,86 @@ from dataclasses import dataclass, field
 
 @dataclass(frozen=True)
 class DomainConfig:
-    """Reusable domain-agnostic platform configuration."""
+    """Manufacturing Edition 75 (DE-075) platform configuration."""
 
-    brand_name: str = "AetherIQ"
-    brand_subtitle: str = "Enterprise AI & Data Intelligence Platform"
-    hero_eyebrow: str = "MODULAR ENTERPRISE INTELLIGENCE FOUNDATION"
-    hero_headline: str = "Turn Raw Enterprise Data Into Explainable Decisions"
+    brand_name: str = "ContractPulse"
+    brand_subtitle: str = "Manufacturing Data Contract Platform • DE-075"
+    hero_eyebrow: str = "DE-075 • MANUFACTURING DATA CONTRACT ENFORCEMENT"
+    hero_headline: str = "Enforce Manufacturing Data Contracts With Explainable Lakehouse Intelligence"
     hero_description: str = (
-        "A production-grade Medallion Data Engineering & Grounded AI Copilot foundation "
-        "built for rapid adaptation to any enterprise problem statement."
+        "Validate producer-consumer expectations across MES JSON telemetry and ERP CSV work orders "
+        "with Bronze/Silver/Gold traceability, ML anomaly risk scoring, safe-action approvals, "
+        "and grounded AI incident explanations."
     )
-    dataset_label: str = "Synthetic Operational Telemetry (Reference Pack)"
-    workstreams: tuple[str, ...] = (
-        "Core Ingestion",
-        "Customer Orders",
-        "Risk & Fraud Scoring",
-        "Inventory Sync",
-        "Supply Chain Events",
-        "Billing & Ledger",
+    dataset_label: str = "Synthetic Manufacturing Telemetry (MES JSON + ERP CSV)"
+    plants: tuple[str, ...] = (
+        "Plant-01 Detroit",
+        "Plant-02 Stuttgart",
+        "Plant-03 Pune",
+        "Plant-04 Monterrey",
     )
-    regions: tuple[str, ...] = ("NA-East", "EU-West", "APAC-South")
+    lines: tuple[str, ...] = (
+        "CNC-Machining-A1",
+        "Stamping-Press-B2",
+        "Robotic-Weld-C3",
+        "Paint-Shop-D4",
+        "Final-Assembly-E5",
+        "QA-Testing-F6",
+    )
     starter_prompts: tuple[str, ...] = (
-        "Why did SLA compliance and error rate degrade in recent runs?",
-        "Which workstream drives the highest latency and cost anomaly impact?",
-        "Summarize data quality issues and prioritized engineering actions.",
-        "What is the estimated business impact of our top operational bottlenecks?",
+        "What contract violation or fault occurred in the latest run and why?",
+        "Which production line carries the highest ML risk score and business exposure?",
+        "Summarize MES vs ERP reconciliation status and affected work orders.",
+        "Explain the ML anomaly model precision, recall, F1, and recommended next action.",
     )
     stage_descriptions: dict[str, dict[str, str]] = field(
         default_factory=lambda: {
             "source_systems": {
-                "name": "Source Systems",
-                "subtitle": "Operational Telemetry & Events",
+                "name": "MES & ERP Sources",
+                "subtitle": "JSON Telemetry + CSV Orders",
                 "description": (
-                    "Multi-region operational event feeds, transaction logs, and telemetry "
-                    "emitters generating raw batch and incremental records."
+                    "Representative manufacturing producer feeds: MES edge JSON machine telemetry "
+                    "streams and SAP ERP CSV production work-order drops across 4 plants and 6 lines."
                 ),
             },
             "ingestion_layer": {
-                "name": "Ingestion Layer",
-                "subtitle": "Batch, API & SQL Connectors",
+                "name": "Multi-Format Ingestion",
+                "subtitle": "JSON + CSV + SHA-256 Hashing",
                 "description": (
-                    "Pluggable ingestion connectors supporting Synthetic Reference streams, "
-                    "CSV/JSON drops, REST APIs, and Databricks SQL Warehouses."
+                    "Reads raw JSON and CSV source files, stamps _ingest_run_id and SHA-256 _record_hash "
+                    "for full source traceability, retry safety, and idempotent processing."
                 ),
             },
             "bronze_validation": {
-                "name": "Bronze & Validation",
-                "subtitle": "Schema, Null & Anomaly Checks",
+                "name": "Bronze Raw Layer",
+                "subtitle": "Immutable Evidence Landing",
                 "description": (
-                    "Immutable Bronze landing layer with automated schema enforcement, "
-                    "duplicate detection, range constraints, and rolling z-score checks."
+                    "Persists 100% of raw landed MES and ERP records in Parquet/Delta-ready Bronze storage. "
+                    "No records are ever deleted here — preserving full audit evidence."
+                ),
+            },
+            "contract_quarantine": {
+                "name": "Contract Gate & Quarantine",
+                "subtitle": "6 Rules + Root Cause Tagging",
+                "description": (
+                    "Evaluates declarative YAML contracts (Schema, Completeness, Uniqueness, Range Bounds, "
+                    "Freshness SLA, MES<->ERP Reconciliation) and routes bad rows to Quarantine with root-cause tags."
                 ),
             },
             "silver_transform": {
-                "name": "Silver Transform",
-                "subtitle": "Deduplication & Standardization",
+                "name": "Silver Join & ML Risk",
+                "subtitle": "Dedup + ERP Enrich + MAD Z-Score",
                 "description": (
-                    "Cleansed, deduplicated, null-remediated, and enriched operational records "
-                    "persisted in columnar Parquet / Delta-ready format."
+                    "Idempotently deduplicates valid MES events by record_id, joins ERP work orders, "
+                    "scores anomalies via Modified Z-Score, and computes Composite Operational Risk (0-100)."
                 ),
             },
             "gold_serving": {
-                "name": "Gold Serving",
-                "subtitle": "Business KPIs & Aggregates",
+                "name": "Gold BI & AI Actions",
+                "subtitle": "KPIs + Approvals + AI Explainer",
                 "description": (
-                    "Curated daily and workstream-level aggregates powering executive KPIs, "
-                    "SLA tracking, anomaly flags, and cost-efficiency analytics."
-                ),
-            },
-            "ai_app_layer": {
-                "name": "AI & App Layer",
-                "subtitle": "Grounded Copilot & Decision UI",
-                "description": (
-                    "Context-engineered AI intelligence layer separating observed facts, "
-                    "interpretations, recommendations, and assumptions."
+                    "Publishes curated plant/line OEE, First-Pass Yield, Contract Trust KPIs, ML validation metrics, "
+                    "safe-action approval queue, and grounded AI incident explanations."
                 ),
             },
         }

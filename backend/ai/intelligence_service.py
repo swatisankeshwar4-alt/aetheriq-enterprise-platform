@@ -1,4 +1,4 @@
-"""Grounded AI Intelligence Service producing evidence-backed structured responses."""
+"""Grounded AI Incident Explanation Service for DE-075 Manufacturing Data Contracts."""
 
 from __future__ import annotations
 
@@ -14,11 +14,13 @@ from backend.models.schemas import (
     AiAnalysisResponse,
     AiBriefResponse,
     EvidenceFact,
+    FeatureAttribution,
+    MlValidationSummary,
 )
 
 
 class IntelligenceService:
-    """Delivers grounded Q&A, root-cause, anomaly, impact, and action-plan analysis."""
+    """Delivers grounded incident explanations, ML validation summaries, and safe remediation plans."""
 
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
@@ -45,15 +47,14 @@ class IntelligenceService:
                 engine_label="Rule-Based Analytical Engine (Deterministic Fallback)",
                 is_synthetic_data=True,
                 generated_at=now_iso,
-                summary="No Silver or Gold telemetry records are currently loaded. Run the ingestion pipeline first.",
+                summary="No manufacturing lakehouse records loaded yet. Trigger a pipeline run first.",
                 observed_facts=[],
-                interpretations=["Pipeline store is empty."],
+                interpretations=["Data store is empty."],
                 recommendations=[],
-                assumptions=["Requires at least one completed Medallion pipeline run."],
+                assumptions=["Requires a completed Bronze -> Silver -> Gold run."],
                 business_impact={},
             )
 
-        # Attempt configured LLM provider first if available
         llm_output = self.provider.try_llm_analysis(
             question=question,
             analysis_type=analysis_type,
@@ -76,43 +77,40 @@ class IntelligenceService:
                     business_impact=dict(llm_output.get("business_impact", {})),
                 )
             except Exception:
-                # Fall through transparently to deterministic engine if LLM schema is malformed
                 pass
 
-        # Deterministic Rule-Based Analytical Engine (never mislabeled as LLM)
-        return self._deterministic_analysis(
-            question=question,
-            analysis_type=analysis_type,
-            context=context,
-            generated_at=now_iso,
-        )
+        return self._deterministic_analysis(question, analysis_type, context, now_iso)
 
     def build_brief(self, snapshot: dict[str, Any]) -> AiBriefResponse:
         exec_sum = self.analyze(
             snapshot,
-            "Provide an executive summary of platform health, SLA trends, and operational cost.",
+            "Summarize overall manufacturing contract trust, reconciliation, and production impact.",
             analysis_type="executive_summary",
         )
         root_cause = self.analyze(
             snapshot,
-            "Why did SLA compliance and error rate degrade in recent runs?",
+            "What contract violation or fault occurred in the latest run and why?",
             analysis_type="root_cause",
         )
         anomaly = self.analyze(
             snapshot,
-            "Explain the statistical anomalies detected across workstreams.",
+            "Explain the ML anomaly model precision, recall, F1, and highest-risk line.",
             analysis_type="anomaly_explanation",
         )
         actions = self.analyze(
             snapshot,
-            "Generate a prioritized P0/P1/P2 engineering and business action plan.",
+            "Recommend prioritized safe, approval-gated remediation actions.",
             analysis_type="action_plan",
         )
+        ml_raw = snapshot.get("ml_validation", {})
+        attrs_raw = snapshot.get("top_feature_attributions", [])
         return AiBriefResponse(
             is_synthetic_data=snapshot["is_synthetic"],
             engine_mode=exec_sum.engine_mode,
             engine_label=exec_sum.engine_label,
             starter_prompts=list(DOMAIN_CONFIG.starter_prompts),
+            ml_validation=MlValidationSummary(**ml_raw),
+            top_feature_attributions=[FeatureAttribution(**a) for a in attrs_raw],
             executive_summary=exec_sum,
             root_cause_analysis=root_cause,
             anomaly_explanation=anomaly,
@@ -126,183 +124,145 @@ class IntelligenceService:
         context: dict[str, Any],
         generated_at: str,
     ) -> AiAnalysisResponse:
-        worst = context["worst_workstream"]
-        costliest = context["highest_cost_workstream"]
-        best = context["best_workstream"]
-        top_anomalies = context["top_anomalies"]
-        latest_run = context["latest_run"]
-        q_lower = question.lower()
+        risk_line = context["highest_risk_line"]
+        best_line = context["best_line"]
+        ml = context["ml_validation"]
+        causes = ", ".join(context["root_causes_detected"])
+        top_anoms = context["top_anomalies"]
+        q = question.lower()
 
-        # Infer focus if copilot_qa
-        effective_mode = analysis_type
+        mode = analysis_type
         if analysis_type == "copilot_qa":
-            if any(k in q_lower for k in ("why", "cause", "degrade", "sla", "root", "fail")):
-                effective_mode = "root_cause"
-            elif any(k in q_lower for k in ("anomaly", "anomalies", "spike", "outlier")):
-                effective_mode = "anomaly_explanation"
-            elif any(k in q_lower for k in ("cost", "impact", "usd", "budget", "roi", "savings")):
-                effective_mode = "business_impact"
-            elif any(k in q_lower for k in ("action", "recommend", "fix", "plan", "priority")):
-                effective_mode = "action_plan"
+            if any(k in q for k in ("fault", "why", "violation", "drift", "cause", "contract")):
+                mode = "root_cause"
+            elif any(k in q for k in ("ml", "f1", "precision", "recall", "anomaly", "score", "model")):
+                mode = "anomaly_explanation"
+            elif any(k in q for k in ("action", "approve", "fix", "recommend", "plan")):
+                mode = "action_plan"
+            elif any(k in q for k in ("reconcil", "erp", "mes", "value", "impact", "cost")):
+                mode = "business_impact"
             else:
-                effective_mode = "executive_summary"
+                mode = "executive_summary"
 
-        facts: list[EvidenceFact] = [
+        facts = [
             EvidenceFact(
-                claim=f"Processed {context['total_records']:,} validated operational records across {context['days_covered']} days.",
-                metric_name="Total Validated Records",
-                metric_value=f"{context['total_records']:,}",
-                source_layer="Silver Layer",
+                claim=f"Run {context['run_id']} ({context['scenario']}) achieved {context['contract_trust_score']}% Contract Trust across 6 declarative rules.",
+                metric_name="Contract Trust Score",
+                metric_value=f"{context['contract_trust_score']}%",
+                source_layer="Contract Gate",
             ),
             EvidenceFact(
-                claim=f"7-day SLA compliance averaged {context['recent_sla']}% ({context['sla_delta_pct']:+.2f}% vs prior 7 days).",
-                metric_name="7d SLA Compliance",
-                metric_value=f"{context['recent_sla']}%",
-                source_layer="Gold Daily KPIs",
+                claim=f"Ingested {context['bronze_rows']} MES JSON + {context['erp_rows']} ERP CSV rows; quarantined {context['quarantined_rows']} malformed, deduplicated {context['duplicates_removed']} retries, matched {context['recon_match_pct']}% ERP work orders.",
+                metric_name="MES ↔ ERP Reconciliation",
+                metric_value=f"{context['recon_match_pct']}%",
+                source_layer="Bronze -> Silver",
             ),
             EvidenceFact(
-                claim=f"'{worst['name']}' recorded the lowest SLA ({worst['sla_compliance_pct']}%) with {worst['avg_latency_ms']} ms avg latency and {worst['error_rate_pct']}% error rate.",
-                metric_name="Lowest SLA Workstream",
-                metric_value=f"{worst['sla_compliance_pct']}% SLA",
-                source_layer="Gold Workstream KPIs",
+                claim=f"Line '{risk_line['line_id']}' carries the highest average ML risk ({risk_line['avg_risk_score']}/100) with {risk_line['oee_pct']}% OEE and ${risk_line['value_at_risk_usd']:,.2f} exposure.",
+                metric_name="Highest-Risk Line",
+                metric_value=f"{risk_line['avg_risk_score']}/100",
+                source_layer="Gold Line KPIs",
             ),
             EvidenceFact(
-                claim=f"'{costliest['name']}' is the top cost driver at ${costliest['cost_usd']:,.2f} total compute spend.",
-                metric_name="Highest Cost Workstream",
-                metric_value=f"${costliest['cost_usd']:,.2f}",
-                source_layer="Gold Workstream KPIs",
+                claim=f"Modified Z-Score (MAD) model validated against ground truth: Precision={ml.get('precision', 0)}, Recall={ml.get('recall', 0)}, F1={ml.get('f1_score', 0)}, Accuracy={ml.get('accuracy', 0)}.",
+                metric_name="ML Anomaly F1-Score",
+                metric_value=f"{ml.get('f1_score', 0)}",
+                source_layer="Silver ML Scoring",
             ),
             EvidenceFact(
-                claim=f"Data Quality score is {context['dq_score']}%; latest run {latest_run['run_id']} removed {latest_run['duplicates_removed']} duplicates and quarantined {latest_run['quarantined_rows']} malformed rows.",
-                metric_name="Pipeline DQ Score",
-                metric_value=f"{context['dq_score']}%",
-                source_layer="Bronze Validation",
+                claim=f"Detected {context['pending_approvals']} pending approval exception(s); raw Bronze evidence preserved with zero silent deletes.",
+                metric_name="Value at Risk",
+                metric_value=f"${context['value_at_risk_usd']:,.2f}",
+                source_layer="Approval Queue",
             ),
         ]
 
-        if top_anomalies:
-            lead = top_anomalies[0]
-            facts.append(
-                EvidenceFact(
-                    claim=f"Peak anomaly detected on {lead['event_date']} in '{lead['workstream']}' ({lead['region']}): latency {lead['avg_latency_ms']} ms, error rate {lead['error_rate_pct']}% (z-score {lead['anomaly_score']}).",
-                    metric_name="Peak Anomaly Z-Score",
-                    metric_value=f"{lead['anomaly_score']}σ",
-                    source_layer="Silver Anomaly Engine",
-                )
-            )
-
-        recoverable_cost = round(context["total_cost"] * 0.11, 2)
-        sla_recovery = round(min(99.5 - context["recent_sla"], 2.8), 2)
-
-        if effective_mode == "root_cause":
+        recoverable = round(context["value_at_risk_usd"] * 0.42, 2)
+        if mode == "root_cause":
             summary = (
-                f"Recent SLA pressure ({context['recent_sla']}%, {context['sla_delta_pct']:+.2f}% 7d delta) and "
-                f"latency shifts ({context['latency_delta_pct']:+.2f}%) are concentrated in '{worst['name']}' "
-                f"and {context['anomaly_count']} statistical anomaly slices, while '{best['name']}' maintains {best['sla_compliance_pct']}% SLA."
+                f"Run '{context['scenario']}' triggered root-cause classification [{causes}]. "
+                f"{context['fault_summary']} {context['quarantined_rows']} malformed row(s) were isolated, "
+                f"{context['duplicates_removed']} duplicates deduplicated, and {context['orphan_rows']} orphan order(s) flagged."
             )
-            interpretations = [
-                f"Tail latency in '{worst['name']}' ({worst['avg_latency_ms']} ms) correlates directly with elevated error rates ({worst['error_rate_pct']}%), triggering SLA breaches below 92%.",
-                (
-                    f"Primary incident signature: {top_anomalies[0]['hint']} on {top_anomalies[0]['event_date']}."
-                    if top_anomalies
-                    else "Minor variance driven by weekday load spikes."
-                ),
-                f"Bronze validation caught {latest_run['quarantined_rows']} malformed negative-metric rows and {latest_run['duplicates_removed']} duplicate keys before Gold KPIs were contaminated.",
-            ]
-        elif effective_mode == "anomaly_explanation":
+        elif mode == "anomaly_explanation":
             summary = (
-                f"Detected {context['anomaly_count']} statistical anomaly slices (z-score >= 1.9 or SLA < 91%). "
-                f"Anomalies cluster around '{top_anomalies[0]['workstream']}' and '{costliest['name']}' during high-contention intervals."
-                if top_anomalies
-                else "No severe statistical anomalies currently exceed 1.9 sigma."
+                f"Robust Modified Z-Score (Median + MAD, threshold={ml.get('z_threshold', 3.5)}σ) flagged "
+                f"{context['anomaly_count']} equipment anomalies with Precision={ml.get('precision', 0)}, "
+                f"Recall={ml.get('recall', 0)}, and F1={ml.get('f1_score', 0)}. Top-risk line: '{risk_line['line_id']}'."
             )
-            interpretations = [
-                f"{a['event_date']} | {a['workstream']} ({a['region']}): {a['hint']} — {a['avg_latency_ms']} ms latency, {a['error_rate_pct']}% errors."
-                for a in top_anomalies[:3]
-            ] or ["Telemetry remains within expected 2-sigma operating bands."]
-        elif effective_mode == "business_impact":
+        elif mode == "business_impact":
             summary = (
-                f"Total observed operational spend is ${context['total_cost']:,.2f} across {context['days_covered']} days. "
-                f"Remediating tail anomalies in '{costliest['name']}' and '{worst['name']}' projects ~${recoverable_cost:,.2f} in recoverable spend and +{sla_recovery}% SLA uplift."
+                f"MES↔ERP reconciliation stands at {context['recon_match_pct']}% across {context['total_units']:,} units "
+                f"(FPY {context['fpy_pct']}%, OEE {context['avg_oee']}%). Total risk-weighted exposure is "
+                f"${context['value_at_risk_usd']:,.2f}, with ~${recoverable:,.2f} recoverable via targeted intervention."
             )
-            interpretations = [
-                f"'{costliest['name']}' accounts for ${costliest['cost_usd']:,.2f} ({round(costliest['cost_usd'] / max(context['total_cost'], 1) * 100, 1)}% of total spend).",
-                f"7-day cost trend shifted {context['cost_delta_pct']:+.2f}% alongside {context['error_delta_pct']:+.2f}% error-rate movement, indicating retry-amplified compute waste.",
-            ]
         else:
-            focus_clause = (
-                f"Focus immediate optimization on '{worst['name']}', which combines the lowest SLA "
-                f"({worst['sla_compliance_pct']}%) with the highest compute spend (${costliest['cost_usd']:,.2f})."
-                if worst["name"] == costliest["name"]
-                else f"Focus immediate optimization on '{worst['name']}' ({worst['sla_compliance_pct']}% SLA) "
-                f"and '{costliest['name']}' (${costliest['cost_usd']:,.2f} cost)."
-            )
             summary = (
-                f"Platform processed {context['total_records']:,} validated records at {context['avg_sla']}% average SLA "
-                f"and {context['dq_score']}% Data Quality. {focus_clause}"
+                f"Manufacturing lakehouse run '{context['run_id']}' scored {context['contract_trust_score']}% Contract Trust "
+                f"and {context['avg_oee']}% OEE. Classified status: [{causes}]. Focus review on '{risk_line['line_id']}' "
+                f"(risk {risk_line['avg_risk_score']}/100) while '{best_line['line_id']}' leads at {best_line['oee_pct']}% OEE."
             )
-            interpretations = [
-                f"'{best['name']}' provides the operational benchmark at {best['sla_compliance_pct']}% SLA and {best['avg_latency_ms']} ms latency.",
-                f"'{worst['name']}' and {context['anomaly_count']} anomaly windows account for the majority of SLA and cost variance.",
-                "Medallion Bronze->Silver isolation successfully prevented duplicate and negative-bound frames from distorting Gold KPIs.",
-            ]
+
+        interpretations = [
+            f"Root-cause separation distinguishes technical retries (duplicates={context['duplicates_removed']}) from source defects (quarantined={context['quarantined_rows']}) and upstream ERP dependency lags (orphans={context['orphan_rows']}).",
+            (
+                f"Lead ML exception {top_anoms[0]['record_id']} on {top_anoms[0]['line_id']} ({top_anoms[0]['risk_score']}/100): {top_anoms[0]['note']}."
+                if top_anoms
+                else "All equipment telemetry currently tracks within normal MAD Z-Score bounds."
+            ),
+            "Preserving raw Bronze JSON/CSV payloads with SHA-256 _record_hash guarantees auditability and safe idempotent replay.",
+        ]
 
         recommendations = [
             ActionRecommendation(
                 priority="P0",
-                title=f"Stabilize {worst['name']} Latency & Retry Contention",
-                action=f"Enable bounded exponential backoff and warm feature/index caching for '{worst['name']}' to reduce {worst['avg_latency_ms']} ms average latency.",
-                expected_impact=f"+{sla_recovery}% SLA recovery and ~35% fewer tail timeout errors",
-                effort="Medium",
-                supporting_metric=f"{worst['sla_compliance_pct']}% SLA | {worst['error_rate_pct']}% error rate",
+                title="Approve Controlled Quarantine or Safe Replay",
+                action=f"Use Engineering Workspace Approval Queue to validate dry-run tests on the {context['pending_approvals']} pending violation(s) before notifying MES-Edge-Gateway or SAP-ERP.",
+                expected_impact="Blocks defective records from corrupting plant OEE & finance BI with zero data loss",
+                effort="Low",
+                supporting_metric=f"{context['quarantined_rows']} quarantined | {context['orphan_rows']} orphans",
             ),
             ActionRecommendation(
                 priority="P1",
-                title="Enforce Upstream Schema & Non-Negative Bounds Contract",
-                action=f"Reject negative latency/cost payloads at the Ingestion API boundary rather than quarantining {latest_run['quarantined_rows']} rows post-landing.",
-                expected_impact="Eliminates Bronze quarantine waste and raises DQ pass rate toward 99.5%",
-                effort="Low",
-                supporting_metric=f"DQ Score {context['dq_score']}% | {latest_run['quarantined_rows']} quarantined",
+                title=f"Inspect Equipment Drift on {risk_line['line_id']}",
+                action=f"Dispatch maintenance check for '{risk_line['line_id']}' focusing on top ML attribution feature '{ml.get('top_risk_feature', 'vibration_mm_s')}'.",
+                expected_impact=f"Mitigates up to ${recoverable:,.2f} risk-weighted scrap & SLA exposure",
+                effort="Medium",
+                supporting_metric=f"Risk {risk_line['avg_risk_score']}/100 | F1={ml.get('f1_score', 0)}",
             ),
             ActionRecommendation(
                 priority="P2",
-                title=f"Right-Size Autoscaling & Deduplication Window in {costliest['name']}",
-                action=f"Tune micro-batch compaction and autoscaling ceilings for '{costliest['name']}' during promotional/burst windows.",
-                expected_impact=f"~${recoverable_cost:,.2f} estimated cost optimization over next 45-day cycle",
+                title="Promote Contract Schema Gate to Producer CI",
+                action="Version manufacturing_contracts.yaml in Git so producers validate required column names before publishing JSON/CSV drops.",
+                expected_impact="Eliminates unplanned SCHEMA_EVOLUTION breaks before Bronze ingestion",
                 effort="Medium",
-                supporting_metric=f"${costliest['cost_usd']:,.2f} total spend ({context['cost_delta_pct']:+.2f}% 7d delta)",
+                supporting_metric=f"Contract Trust {context['contract_trust_score']}%",
             ),
         ]
 
         assumptions = [
-            "Analysis generated by the transparent Rule-Based Analytical Engine (no external LLM credentials active)."
-            if True
-            else "",
-            "Dataset is clearly marked Synthetic Reference Telemetry; replace with live Databricks/production tables when workspace is assigned."
-            if context["is_synthetic"]
-            else "Metrics reflect live connected production tables.",
-            "Estimated recoverable cost assumes 11% reduction from eliminating retry storms and burst over-provisioning.",
+            "Generated by the transparent Rule-Based Analytical Engine (set DATABRICKS_TOKEN in .env to enable live Databricks AI Gateway using system.ai.claude-haiku-5-5).",
+            "Synthetic Manufacturing Telemetry (MES JSON + ERP CSV) is used — no confidential customer, employee, or production records exposed.",
+            "ML Precision/Recall/F1 are evaluated against deterministic injected ground-truth anomaly labels inside the synthetic dataset.",
+            "Recoverable value assumes 42% reduction in scrap/SLA penalty exposure from early intervention.",
         ]
 
         return AiAnalysisResponse(
             query=question,
-            analysis_type=effective_mode,
+            analysis_type=mode,
             engine_mode="rule_based_analytical_engine",
             engine_label="Rule-Based Analytical Engine (Deterministic Fallback)",
-            is_synthetic_data=bool(context["is_synthetic"]),
+            is_synthetic_data=True,
             generated_at=generated_at,
             summary=summary,
             observed_facts=facts,
             interpretations=interpretations,
             recommendations=recommendations,
-            assumptions=[a for a in assumptions if a],
+            assumptions=assumptions,
             business_impact={
-                "estimated_recoverable_cost_usd": recoverable_cost,
-                "sla_recovery_potential_pct": sla_recovery,
-                "impact_horizon": "Next 30-45 days",
-                "narrative": (
-                    f"Addressing P0 latency contention in '{worst['name']}' and P2 burst autoscaling in "
-                    f"'{costliest['name']}' targets ~${recoverable_cost:,.2f} savings and +{sla_recovery}% SLA uplift."
-                ),
+                "estimated_recoverable_cost_usd": recoverable,
+                "sla_recovery_potential_pct": round(min(100.0 - context["contract_trust_score"] + 1.5, 12.0), 2),
+                "impact_horizon": "Next 30-day production cycle",
+                "narrative": f"Resolving [{causes}] and inspecting '{risk_line['line_id']}' protects ~${recoverable:,.2f} of risk-weighted order value.",
             },
         )

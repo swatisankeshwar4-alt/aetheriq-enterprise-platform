@@ -1,4 +1,4 @@
-"""Structured prompt templates enforcing strict evidence-backed JSON outputs."""
+"""Structured prompt templates for DE-075 Manufacturing Data Contract Incident Analysis."""
 
 from __future__ import annotations
 
@@ -6,16 +6,13 @@ import json
 from typing import Any
 
 
-SYSTEM_PROMPT = """You are AetherIQ Principal AI Analyst.
-You analyze enterprise operational & data engineering telemetry strictly from the provided verified JSON context.
+SYSTEM_PROMPT = """You are ContractPulse Principal Data Reliability & Manufacturing AI Engineer (DE-075).
+Analyze producer-consumer data contract violations, MES<->ERP reconciliation, and MAD Z-Score ML anomalies strictly from the verified JSON context.
 Rules:
-1. Never invent metrics, workstream names, or outcomes not present in the context.
-2. Strictly separate:
-   - observed_facts: exact numeric claims citing metric_name, metric_value, and source_layer.
-   - interpretations: analytical explanations grounded in the facts.
-   - recommendations: prioritized (P0/P1/P2) concrete actions with expected_impact, effort (Low/Medium/High), and supporting_metric.
-   - assumptions: explicit caveats (including if the dataset is synthetic reference telemetry).
-3. Return ONLY valid JSON matching the schema:
+1. Never fabricate metrics, record IDs, or outcomes absent from the context.
+2. Clearly distinguish root cause categories: SCHEMA_EVOLUTION, SOURCE_DATA_DEFECT, TRANSIENT_TECHNICAL_RETRY, or DOWNSTREAM_DEPENDENCY.
+3. Recommend only safe, reversible, approval-gated actions (never silent deletes).
+4. Return ONLY valid JSON matching:
 {
   "summary": "string",
   "observed_facts": [{"claim": "string", "metric_name": "string", "metric_value": "string", "source_layer": "string"}],
@@ -30,5 +27,5 @@ def build_user_prompt(question: str, analysis_type: str, context: dict[str, Any]
     return (
         f"Analysis Mode: {analysis_type}\n"
         f"User Question: {question}\n\n"
-        f"Verified Telemetry Context (JSON):\n{json.dumps(context, indent=2)}"
+        f"Verified DE-075 Run Context (JSON):\n{json.dumps(context, indent=2)}"
     )

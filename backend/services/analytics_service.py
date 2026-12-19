@@ -1,8 +1,7 @@
-"""Services for Data Intelligence, Engineering Workspace, Analytics Studio, and System Health."""
+"""DE-075 Services for Data Intelligence, Engineering Workspace, Analytics Studio, and System Health."""
 
 from __future__ import annotations
 
-import time
 from typing import Any
 import pandas as pd
 
@@ -12,6 +11,7 @@ from backend.config.settings import Settings
 from backend.models.schemas import (
     AnalyticsRecord,
     AnalyticsStudioResponse,
+    DataContractSpec,
     DataIntelligenceResponse,
     DataSourceInfo,
     DatabricksReadinessItem,
@@ -26,116 +26,153 @@ from backend.models.schemas import (
 )
 
 
-def _build_schema_columns(df: pd.DataFrame) -> list[SchemaColumn]:
+def _schema_cols(df: pd.DataFrame) -> list[SchemaColumn]:
     cols: list[SchemaColumn] = []
     total = max(len(df), 1)
     for col in df.columns:
-        null_count = int(df[col].isna().sum())
+        nulls = int(df[col].isna().sum())
         non_null = df[col].dropna()
-        sample_val = str(non_null.iloc[0])[:42] if not non_null.empty else "null"
+        sample = str(non_null.iloc[0])[:44] if not non_null.empty else "null"
         cols.append(
             SchemaColumn(
                 name=str(col),
                 dtype=str(df[col].dtype),
-                nullable=null_count > 0,
-                null_count=null_count,
-                null_pct=round((null_count / total) * 100.0, 2),
+                nullable=nulls > 0,
+                null_count=nulls,
+                null_pct=round((nulls / total) * 100.0, 2),
                 distinct_count=int(df[col].nunique(dropna=True)),
-                sample_value=sample_val,
+                sample_value=sample,
             )
         )
     return cols
 
 
 def build_data_intelligence(snapshot: dict[str, Any]) -> DataIntelligenceResponse:
-    bronze_df: pd.DataFrame = snapshot["bronze_df"]
+    mes_df: pd.DataFrame = snapshot["bronze_mes_df"]
+    erp_df: pd.DataFrame = snapshot["bronze_erp_df"]
+    q_df: pd.DataFrame = snapshot["quarantined_df"]
     silver_df: pd.DataFrame = snapshot["silver_df"]
     gold_daily_df: pd.DataFrame = snapshot["gold_daily_df"]
     runs = snapshot["runs"]
     latest = runs[0]
+    dq_rules = snapshot["dq_rules"]
+    rule_map = {r.rule_id: r for r in dq_rules}
+
+    contracts: list[DataContractSpec] = []
+    for c in snapshot["contracts"]:
+        cid = c["contract_id"]
+        if cid == "mes_machine_telemetry_v1":
+            ok = rule_map["CTR-001"].passed and rule_map["CTR-002"].passed and rule_map["CTR-004"].passed
+            warn = (not rule_map["CTR-003"].passed) or (not rule_map["CTR-005"].passed)
+            st = "violated" if not ok else ("warning" if warn else "passing")
+            detail = f"Schema={rule_map['CTR-001'].pass_rate_pct}% • Dup={rule_map['CTR-003'].failed_records} • Late={rule_map['CTR-005'].failed_records}"
+        elif cid == "erp_work_orders_v1":
+            st = "passing" if rule_map["CTR-004"].passed else "violated"
+            detail = f"{len(erp_df)} CSV orders validated against positive unit & cost contract."
+        else:
+            st = "passing" if rule_map["CTR-006"].passed else "violated"
+            detail = f"{snapshot['recon_match_pct']}% MES <-> ERP work_order_id match ({latest.orphan_rows} orphans)."
+
+        contracts.append(
+            DataContractSpec(
+                contract_id=cid,
+                name=c["name"],
+                version=c["version"],
+                format=c["format"],
+                producer=c["producer"],
+                consumers=list(c.get("consumers", [])),
+                freshness_sla_minutes=int(c.get("freshness_sla_minutes", 60)),
+                unique_key=c["unique_key"],
+                violation_policy=c["violation_policy"],
+                status=st,  # type: ignore[arg-type]
+                required_column_count=len(c.get("required_columns", {})),
+                summary_detail=detail,
+            )
+        )
 
     sources = [
         DataSourceInfo(
-            id="src-synthetic-telemetry",
-            name="Synthetic Operational Telemetry Stream",
-            source_type="Seeded Generator (Parquet/Pandas)",
+            id="src-mes-json",
+            name="MES Machine Telemetry Feed (JSON)",
+            source_type="JSON Event Stream (data/sources/mes_machine_telemetry.json)",
             is_synthetic=True,
-            status="active",
-            records_ingested=latest.bronze_rows,
+            status="degraded" if not snapshot["schema_passed"] or latest.quarantined_rows > 0 else "active",
+            records_ingested=len(mes_df),
             last_sync_at=latest.finished_at,
-            cadence="On-demand / Micro-batch",
-            schema_version="v1.0.0",
+            cadence="15-min micro-batch (60m SLA)",
+            schema_version="v1.2.0",
         ),
         DataSourceInfo(
-            id="src-file-batch",
-            name="Local Batch Connector (CSV / JSON / Parquet)",
-            source_type="Batch File",
-            is_synthetic=False,
+            id="src-erp-csv",
+            name="SAP ERP Work Orders (CSV)",
+            source_type="CSV Batch File (data/sources/erp_work_orders.csv)",
+            is_synthetic=True,
             status="active",
-            records_ingested=0,
-            last_sync_at="Ready for ingestion",
-            cadence="Manual / Scheduled",
-            schema_version="v1.0.0",
+            records_ingested=len(erp_df),
+            last_sync_at=latest.finished_at,
+            cadence="Hourly batch (120m SLA)",
+            schema_version="v1.1.0",
         ),
         DataSourceInfo(
             id="src-databricks-uc",
-            name="Databricks Unity Catalog SQL Connector",
-            source_type="Databricks SQL Warehouse",
+            name="Databricks Unity Catalog (swati_konnuri)",
+            source_type="Delta Lake SQL Warehouse",
             is_synthetic=False,
             status="offline",
             records_ingested=0,
-            last_sync_at="Awaiting workspace assignment",
-            cadence="Scheduled Lakeflow Job",
+            last_sync_at="SQL & Notebook artifacts ready in databricks/",
+            cadence="Serverless 2X-Small",
             schema_version="UC-Ready",
         ),
     ]
 
     schemas = [
-        TableSchemaInfo(
-            layer="bronze",
-            table_name="bronze.telemetry_raw",
-            row_count=len(bronze_df),
-            column_count=len(bronze_df.columns),
-            columns=_build_schema_columns(bronze_df),
-        ),
-        TableSchemaInfo(
-            layer="silver",
-            table_name="silver.telemetry_cleansed",
-            row_count=len(silver_df),
-            column_count=len(silver_df.columns),
-            columns=_build_schema_columns(silver_df),
-        ),
-        TableSchemaInfo(
-            layer="gold",
-            table_name="gold.daily_kpis",
-            row_count=len(gold_daily_df),
-            column_count=len(gold_daily_df.columns),
-            columns=_build_schema_columns(gold_daily_df),
-        ),
+        TableSchemaInfo(layer="bronze", table_name="bronze.mes_telemetry_raw", row_count=len(mes_df), column_count=len(mes_df.columns), columns=_schema_cols(mes_df)),
+        TableSchemaInfo(layer="bronze", table_name="bronze.erp_work_orders_raw", row_count=len(erp_df), column_count=len(erp_df.columns), columns=_schema_cols(erp_df)),
+        TableSchemaInfo(layer="quarantine", table_name="quarantine.mes_violations", row_count=len(q_df), column_count=len(q_df.columns), columns=_schema_cols(q_df)),
+        TableSchemaInfo(layer="silver", table_name="silver.manufacturing_events", row_count=len(silver_df), column_count=len(silver_df.columns), columns=_schema_cols(silver_df)),
+        TableSchemaInfo(layer="gold", table_name="gold.daily_kpis", row_count=len(gold_daily_df), column_count=len(gold_daily_df.columns), columns=_schema_cols(gold_daily_df)),
     ]
 
     lineage_nodes = [
-        LineageNode(id="src", label="Telemetry Sources", layer="Source", row_count=len(bronze_df)),
-        LineageNode(id="bronze", label="bronze.telemetry_raw", layer="Bronze", row_count=len(bronze_df)),
-        LineageNode(id="silver", label="silver.telemetry_cleansed", layer="Silver", row_count=len(silver_df)),
-        LineageNode(id="gold_daily", label="gold.daily_kpis", layer="Gold", row_count=len(gold_daily_df)),
-        LineageNode(id="gold_ws", label="gold.workstream_kpis", layer="Gold", row_count=len(snapshot["gold_ws_df"])),
+        LineageNode(id="src_mes", label="MES JSON", layer="Source", row_count=len(mes_df)),
+        LineageNode(id="src_erp", label="ERP CSV", layer="Source", row_count=len(erp_df)),
+        LineageNode(id="bronze", label="bronze.raw_hashed", layer="Bronze", row_count=len(mes_df) + len(erp_df)),
+        LineageNode(id="quarantine", label="quarantine.violations", layer="Quarantine", row_count=len(q_df)),
+        LineageNode(id="silver", label="silver.mfg_events_ml", layer="Silver", row_count=len(silver_df)),
+        LineageNode(id="gold", label="gold.plant_line_kpis", layer="Gold", row_count=len(gold_daily_df)),
     ]
     lineage_edges = [
-        LineageEdge(source="src", target="bronze", transformation="Batch ingest + bronze_run_id tag"),
-        LineageEdge(source="bronze", target="silver", transformation="Quarantine invalid bounds + dedup + z-score"),
-        LineageEdge(source="silver", target="gold_daily", transformation="Group by event_date KPI rollup"),
-        LineageEdge(source="silver", target="gold_ws", transformation="Group by workstream SLA & cost rollup"),
+        LineageEdge(source="src_mes", target="bronze", transformation="SHA-256 fingerprint"),
+        LineageEdge(source="src_erp", target="bronze", transformation="CSV batch ingest"),
+        LineageEdge(source="bronze", target="quarantine", transformation="Contract defects isolated"),
+        LineageEdge(source="bronze", target="silver", transformation="Dedup + ERP join + MAD Z-score"),
+        LineageEdge(source="silver", target="gold", transformation="Daily & line OEE/risk rollup"),
     ]
 
-    processing_history = [
+    # Curate representative traceable record IDs (including quarantined & top-risk anomalies first!)
+    sample_ids: list[str] = []
+    if not q_df.empty:
+        sample_ids.extend(q_df["record_id"].astype(str).head(3).tolist())
+    if not silver_df.empty:
+        sample_ids.extend(
+            silver_df.sort_values("risk_score", ascending=False)["record_id"].astype(str).head(4).tolist()
+        )
+        sample_ids.extend(
+            silver_df[silver_df["status"] == "healthy"]["record_id"].astype(str).head(3).tolist()
+        )
+    dedup_ids = list(dict.fromkeys(sample_ids))
+
+    history = [
         {
             "run_id": r.run_id,
+            "scenario": r.scenario,
             "finished_at": r.finished_at,
-            "trigger": r.trigger_type,
             "bronze_rows": r.bronze_rows,
             "silver_rows": r.silver_rows,
             "quarantined_rows": r.quarantined_rows,
+            "duplicates_removed": r.duplicates_removed,
+            "recon_match_pct": r.recon_match_pct,
             "dq_score": r.dq_score,
             "duration_ms": r.duration_ms,
         }
@@ -143,38 +180,41 @@ def build_data_intelligence(snapshot: dict[str, Any]) -> DataIntelligenceRespons
     ]
 
     return DataIntelligenceResponse(
-        is_synthetic=snapshot["is_synthetic"],
+        is_synthetic=True,
         dataset_label=snapshot["dataset_label"],
         overall_dq_score=snapshot["dq_score"],
+        recon_match_pct=snapshot["recon_match_pct"],
+        contracts=contracts,
         sources=sources,
         schemas=schemas,
-        dq_rules=snapshot["dq_rules"],
+        dq_rules=dq_rules,
         lineage_nodes=lineage_nodes,
         lineage_edges=lineage_edges,
-        processing_history=processing_history,
+        sample_record_ids=dedup_ids,
+        processing_history=history,
     )
 
 
 def build_engineering_workspace(snapshot: dict[str, Any]) -> EngineeringWorkspaceResponse:
     runs = snapshot["runs"]
-    quarantined_df: pd.DataFrame = snapshot["quarantined_df"]
+    q_df: pd.DataFrame = snapshot["quarantined_df"]
     total_runs = len(runs)
-    success_runs = sum(1 for r in runs if r.status != "failed")
-    success_rate = round((success_runs / max(total_runs, 1)) * 100.0, 1)
+    latest = runs[0]
+    success_rate = round((sum(1 for r in runs if r.status != "failed") / max(total_runs, 1)) * 100.0, 1)
     avg_dur = round(sum(r.duration_ms for r in runs) / max(total_runs, 1), 2)
-    total_proc = sum(r.bronze_rows for r in runs)
+    total_proc = sum(r.bronze_rows + r.erp_rows for r in runs)
 
     quarantined_samples = []
-    if not quarantined_df.empty:
-        for _, row in quarantined_df.head(10).iterrows():
+    if not q_df.empty:
+        for _, row in q_df.head(10).iterrows():
             quarantined_samples.append(
                 {
-                    "event_id": str(row.get("event_id", "")),
-                    "workstream": str(row.get("workstream", "")),
-                    "records_processed": int(row.get("records_processed", 0)),
-                    "avg_latency_ms": float(row.get("avg_latency_ms", 0)),
-                    "cost_usd": float(row.get("cost_usd", 0)),
-                    "reason": str(row.get("anomaly_hint") or "Failed non-negative range contract"),
+                    "record_id": str(row.get("record_id", "")),
+                    "line_id": str(row.get("line_id", "")),
+                    "work_order_id": str(row.get("work_order_id", "NULL")),
+                    "temperature_c": str(row.get("temperature_c", "N/A")),
+                    "units_produced": str(row.get("units_produced", "N/A")),
+                    "reason": str(row.get("_anomaly_note") or "Violated contract completeness/bounds"),
                 }
             )
 
@@ -183,21 +223,25 @@ def build_engineering_workspace(snapshot: dict[str, Any]) -> EngineeringWorkspac
             "run_id": r.run_id[-6:],
             "bronze_rows": r.bronze_rows,
             "silver_rows": r.silver_rows,
-            "duration_ms": r.duration_ms,
+            "quarantined_rows": r.quarantined_rows,
+            "duplicates_removed": r.duplicates_removed,
             "dq_score": r.dq_score,
         }
         for r in reversed(runs[:10])
     ]
 
     return EngineeringWorkspaceResponse(
-        is_synthetic=snapshot["is_synthetic"],
+        is_synthetic=True,
         dataset_label=snapshot["dataset_label"],
-        active_pipeline_name="medallion_operational_telemetry_v1",
+        active_pipeline_name="de075_mfg_contract_medallion_v1",
+        last_scenario=latest.scenario,
         total_runs=total_runs,
         success_rate_pct=success_rate,
         avg_duration_ms=avg_dur,
         total_records_processed=total_proc,
         runs=runs,
+        approvals=snapshot["approvals"],
+        audit_trail=snapshot["audit_trail"],
         quarantined_samples=quarantined_samples,
         volume_trend=volume_trend,
     )
@@ -205,8 +249,8 @@ def build_engineering_workspace(snapshot: dict[str, Any]) -> EngineeringWorkspac
 
 def filter_analytics_dataframe(
     silver_df: pd.DataFrame,
-    workstream: str | None = None,
-    region: str | None = None,
+    plant: str | None = None,
+    line: str | None = None,
     status: str | None = None,
     days: int = 30,
     search: str | None = None,
@@ -220,142 +264,142 @@ def filter_analytics_dataframe(
         keep_dates = set(unique_dates[-days:])
         df = df[df["event_date"].isin(keep_dates)]
 
-    if workstream and workstream != "ALL":
-        df = df[df["workstream"] == workstream]
-    if region and region != "ALL":
-        df = df[df["region"] == region]
+    if plant and plant != "ALL":
+        df = df[df["plant_id"] == plant]
+    if line and line != "ALL":
+        df = df[df["line_id"] == line]
     if status and status != "ALL":
         df = df[df["status"] == status]
     if search:
         q = search.strip().lower()
         mask = (
-            df["workstream"].str.lower().str.contains(q, na=False)
-            | df["region"].str.lower().str.contains(q, na=False)
-            | df["event_id"].str.lower().str.contains(q, na=False)
-            | df["anomaly_hint"].fillna("").str.lower().str.contains(q, na=False)
+            df["record_id"].str.lower().str.contains(q, na=False)
+            | df["plant_id"].str.lower().str.contains(q, na=False)
+            | df["line_id"].str.lower().str.contains(q, na=False)
+            | df["work_order_id"].fillna("").str.lower().str.contains(q, na=False)
         )
         df = df[mask]
-
-    return df.sort_values(["event_date", "workstream"], ascending=[False, True])
+    return df.sort_values(["risk_score", "event_date"], ascending=[False, False])
 
 
 def build_analytics_studio(
     snapshot: dict[str, Any],
-    workstream: str | None = None,
-    region: str | None = None,
+    plant: str | None = None,
+    line: str | None = None,
     status: str | None = None,
     days: int = 30,
     search: str | None = None,
 ) -> AnalyticsStudioResponse:
-    silver_df: pd.DataFrame = snapshot["silver_df"]
     filtered = filter_analytics_dataframe(
-        silver_df=silver_df,
-        workstream=workstream,
-        region=region,
+        snapshot["silver_df"],
+        plant=plant,
+        line=line,
         status=status,
         days=days,
         search=search,
     )
-
     if filtered.empty:
         return AnalyticsStudioResponse(
-            is_synthetic=snapshot["is_synthetic"],
+            is_synthetic=True,
             dataset_label=snapshot["dataset_label"],
-            available_workstreams=list(DOMAIN_CONFIG.workstreams),
-            available_regions=list(DOMAIN_CONFIG.regions),
+            available_plants=list(DOMAIN_CONFIG.plants),
+            available_lines=list(DOMAIN_CONFIG.lines),
             total_matching_rows=0,
-            summary_stats={"total_records": 0, "avg_sla": 0.0, "avg_latency": 0.0, "total_cost": 0.0, "anomalies": 0},
+            summary_stats={"total_units": 0, "avg_oee": 0.0, "avg_defect_pct": 0.0, "avg_risk": 0.0, "value_at_risk": 0.0},
             time_series=[],
-            workstream_comparison=[],
+            line_comparison=[],
             records=[],
         )
 
     daily = (
         filtered.groupby("event_date", as_index=False)
         .agg(
-            throughput=("throughput_rps", "sum"),
-            latency_ms=("avg_latency_ms", "mean"),
-            error_rate_pct=("error_rate_pct", "mean"),
-            sla_compliance_pct=("sla_compliance_pct", "mean"),
-            cost_usd=("cost_usd", "sum"),
-            quality_score=("quality_score", "mean"),
+            units_produced=("units_produced", "sum"),
+            defect_units=("defect_units", "sum"),
+            oee_pct=("oee_pct", "mean"),
+            avg_risk_score=("risk_score", "mean"),
+            freshness_lag_min=("freshness_lag_min", "mean"),
+            value_at_risk_usd=("value_at_risk_usd", "sum"),
             anomaly_count=("is_anomaly", "sum"),
+            erp_match_rate=("erp_matched", "mean"),
         )
         .sort_values("event_date")
     )
-
     time_series = [
         TrendPoint(
             date=str(r["event_date"]),
-            throughput=round(float(r["throughput"]), 2),
-            latency_ms=round(float(r["latency_ms"]), 2),
-            error_rate_pct=round(float(r["error_rate_pct"]), 2),
-            sla_compliance_pct=round(float(r["sla_compliance_pct"]), 2),
-            cost_usd=round(float(r["cost_usd"]), 2),
-            quality_score=round(float(r["quality_score"]), 2),
+            units_produced=int(r["units_produced"]),
+            defect_rate_pct=round((float(r["defect_units"]) / max(float(r["units_produced"]), 1.0)) * 100.0, 2),
+            oee_pct=round(float(r["oee_pct"]), 2),
+            avg_risk_score=round(float(r["avg_risk_score"]), 1),
+            freshness_lag_min=round(float(r["freshness_lag_min"]), 1),
+            contract_pass_pct=round(float(r["erp_match_rate"]) * 100.0, 2),
+            value_at_risk_usd=round(float(r["value_at_risk_usd"]), 2),
             anomaly_count=int(r["anomaly_count"]),
         )
         for _, r in daily.iterrows()
     ]
 
-    ws_comp_df = (
-        filtered.groupby("workstream", as_index=False)
+    line_df = (
+        filtered.groupby("line_id", as_index=False)
         .agg(
-            records_processed=("records_processed", "sum"),
-            avg_latency_ms=("avg_latency_ms", "mean"),
-            error_rate_pct=("error_rate_pct", "mean"),
-            sla_compliance_pct=("sla_compliance_pct", "mean"),
-            cost_usd=("cost_usd", "sum"),
-            anomalies=("is_anomaly", "sum"),
+            units_produced=("units_produced", "sum"),
+            oee_pct=("oee_pct", "mean"),
+            defect_rate_pct=("defect_rate_pct", "mean"),
+            avg_risk_score=("risk_score", "mean"),
+            value_at_risk_usd=("value_at_risk_usd", "sum"),
         )
-        .sort_values("cost_usd", ascending=False)
+        .sort_values("value_at_risk_usd", ascending=False)
     )
-    ws_comparison = [
+    line_comp = [
         {
-            "workstream": str(r["workstream"]),
-            "records_processed": int(r["records_processed"]),
-            "avg_latency_ms": round(float(r["avg_latency_ms"]), 1),
-            "error_rate_pct": round(float(r["error_rate_pct"]), 2),
-            "sla_compliance_pct": round(float(r["sla_compliance_pct"]), 2),
-            "cost_usd": round(float(r["cost_usd"]), 2),
-            "anomalies": int(r["anomalies"]),
+            "line_id": str(r["line_id"]),
+            "units_produced": int(r["units_produced"]),
+            "oee_pct": round(float(r["oee_pct"]), 2),
+            "defect_rate_pct": round(float(r["defect_rate_pct"]), 2),
+            "avg_risk_score": round(float(r["avg_risk_score"]), 1),
+            "value_at_risk_usd": round(float(r["value_at_risk_usd"]), 2),
         }
-        for _, r in ws_comp_df.iterrows()
+        for _, r in line_df.iterrows()
     ]
 
     records = [
         AnalyticsRecord(
+            record_id=str(r["record_id"]),
             event_date=str(r["event_date"]),
-            workstream=str(r["workstream"]),
-            region=str(r["region"]),
-            records_processed=int(r["records_processed"]),
-            throughput_rps=round(float(r["throughput_rps"]), 2),
-            avg_latency_ms=round(float(r["avg_latency_ms"]), 2),
-            error_rate_pct=round(float(r["error_rate_pct"]), 2),
-            sla_compliance_pct=round(float(r["sla_compliance_pct"]), 2),
-            cost_usd=round(float(r["cost_usd"]), 2),
-            quality_score=round(float(r["quality_score"]), 2),
+            plant_id=str(r["plant_id"]),
+            line_id=str(r["line_id"]),
+            work_order_id=str(r["work_order_id"]),
+            units_produced=int(r["units_produced"]),
+            defect_units=int(r["defect_units"]),
+            defect_rate_pct=round(float(r["defect_rate_pct"]), 2),
+            temperature_c=round(float(r["temperature_c"]), 1),
+            vibration_mm_s=round(float(r["vibration_mm_s"]), 2),
+            oee_pct=round(float(r["oee_pct"]), 2),
+            freshness_lag_min=round(float(r["freshness_lag_min"]), 1),
+            risk_score=round(float(r["risk_score"]), 1),
+            order_value_usd=round(float(r["order_value_usd"]), 2),
             is_anomaly=bool(r["is_anomaly"]),
             status=str(r["status"]),
         )
-        for _, r in filtered.head(120).iterrows()
+        for _, r in filtered.head(150).iterrows()
     ]
 
     return AnalyticsStudioResponse(
-        is_synthetic=snapshot["is_synthetic"],
+        is_synthetic=True,
         dataset_label=snapshot["dataset_label"],
-        available_workstreams=list(DOMAIN_CONFIG.workstreams),
-        available_regions=list(DOMAIN_CONFIG.regions),
+        available_plants=list(DOMAIN_CONFIG.plants),
+        available_lines=list(DOMAIN_CONFIG.lines),
         total_matching_rows=len(filtered),
         summary_stats={
-            "total_records": int(filtered["records_processed"].sum()),
-            "avg_sla": round(float(filtered["sla_compliance_pct"].mean()), 2),
-            "avg_latency": round(float(filtered["avg_latency_ms"].mean()), 1),
-            "total_cost": round(float(filtered["cost_usd"].sum()), 2),
-            "anomalies": int(filtered["is_anomaly"].sum()),
+            "total_units": int(filtered["units_produced"].sum()),
+            "avg_oee": round(float(filtered["oee_pct"].mean()), 2),
+            "avg_defect_pct": round(float(filtered["defect_rate_pct"].mean()), 2),
+            "avg_risk": round(float(filtered["risk_score"].mean()), 1),
+            "value_at_risk": round(float(filtered["value_at_risk_usd"].sum()), 2),
         },
         time_series=time_series,
-        workstream_comparison=ws_comparison,
+        line_comparison=line_comp,
         records=records,
     )
 
@@ -367,40 +411,20 @@ def build_system_health(
     uptime_seconds: float,
     avg_latency_ms: float,
 ) -> SystemHealthResponse:
-    runs = snapshot["runs"]
-    latest = runs[0]
+    latest = snapshot["runs"][0]
     engine_mode, engine_label = ai_service.get_engine_info()
 
     components = [
+        HealthComponent(name="FastAPI Core Gateway", status="healthy", latency_ms=avg_latency_ms, detail="Serving DE-075 REST API & React SPA"),
+        HealthComponent(name="Contract Enforcement Gate", status="healthy" if snapshot["schema_passed"] else "degraded", latency_ms=latest.duration_ms, detail=f"Trust {snapshot['dq_score']}% • 6 YAML rules"),
+        HealthComponent(name="Parquet Lakehouse Storage", status="healthy", latency_ms=2.3, detail="Bronze / Quarantine / Silver / Gold persisted"),
+        HealthComponent(name="ML Risk Scorer (MAD Z-Score)", status="healthy", latency_ms=3.1, detail=f"F1={snapshot['ml_validation'].get('f1_score', 0)}"),
+        HealthComponent(name="AI Incident Explainer", status="healthy", latency_ms=4.5, detail=engine_label),
         HealthComponent(
-            name="FastAPI Core Gateway",
-            status="healthy",
-            latency_ms=avg_latency_ms,
-            detail="Serving REST & SPA static assets",
-        ),
-        HealthComponent(
-            name="Medallion Pipeline Engine",
-            status="healthy" if latest.status != "failed" else "degraded",
-            latency_ms=latest.duration_ms,
-            detail=f"Last run {latest.run_id} ({latest.status})",
-        ),
-        HealthComponent(
-            name="Parquet Storage Layer",
-            status="healthy",
-            latency_ms=2.1,
-            detail="Bronze / Silver / Gold snapshots persisted locally",
-        ),
-        HealthComponent(
-            name="AI Intelligence Engine",
-            status="healthy",
-            latency_ms=4.8,
-            detail=engine_label,
-        ),
-        HealthComponent(
-            name="Databricks Workspace Bridge",
+            name="Databricks UC (swati_konnuri)",
             status="healthy" if settings.has_databricks_workspace else "unconfigured",
             latency_ms=0.0,
-            detail="Connected" if settings.has_databricks_workspace else "Awaiting tomorrow's workspace assignment",
+            detail=f"Catalog {settings.databricks_catalog} • Warehouse {settings.databricks_sql_warehouse_name} (2X-Small Serverless)",
         ),
     ]
 
@@ -411,30 +435,33 @@ def build_system_health(
             "duration_ms": r.duration_ms,
             "quarantined": r.quarantined_rows,
         }
-        for r in reversed(runs[:10])
+        for r in reversed(snapshot["runs"][:10])
     ]
 
     readiness = [
-        DatabricksReadinessItem(step=1, name="Verify Authentication", status="ready" if settings.has_databricks_workspace else "pending_workspace", detail="Run databricks/workspace_preflight.py once assigned"),
-        DatabricksReadinessItem(step=2, name="Identify Workspace URL", status="ready" if settings.databricks_host else "pending_workspace", detail=settings.databricks_host or "Set DATABRICKS_HOST in .env"),
-        DatabricksReadinessItem(step=3, name="Inspect Available Catalogs", status="pending_workspace", detail="Read-only discovery via Unity Catalog API"),
-        DatabricksReadinessItem(step=4, name="Inspect Available Schemas", status="pending_workspace", detail="Discover accessible schemas before creating tables"),
-        DatabricksReadinessItem(step=5, name="Check Permissions", status="pending_workspace", detail="Verify READ/USE/CREATE grants non-destructively"),
-        DatabricksReadinessItem(step=6, name="Check Compute Resources", status="pending_workspace", detail="List SQL Warehouses & clusters"),
-        DatabricksReadinessItem(step=7, name="Check System Tables", status="pending_workspace", detail="Inspect system.billing / system.access availability"),
-        DatabricksReadinessItem(step=8, name="Check AI Model Endpoints", status="ready" if settings.has_databricks_serving else "pending_workspace", detail=settings.databricks_serving_endpoint or "Optional Model Serving fallback active"),
-        DatabricksReadinessItem(step=9, name="Identify Storage Locations", status="pending_workspace", detail="Confirm Volume / External Location before write"),
+        DatabricksReadinessItem(step=1, name="Workspace Host Assigned", status="ready", detail=settings.databricks_host),
+        DatabricksReadinessItem(step=2, name="Target Unity Catalog", status="ready", detail=f"Catalog: {settings.databricks_catalog}"),
+        DatabricksReadinessItem(step=3, name="SQL Warehouse Assigned", status="ready", detail=f"{settings.databricks_sql_warehouse_name} (Serverless, 2X-Small)"),
+        DatabricksReadinessItem(step=4, name="AI Gateway Endpoint", status="ready", detail=settings.databricks_ai_gateway_url),
+        DatabricksReadinessItem(step=5, name="Budget-Safe Model Selected", status="ready", detail=f"{settings.databricks_ai_model} ($40 budget cap)"),
+        DatabricksReadinessItem(step=6, name="SQL DDL & AI Functions Script", status="ready", detail="databricks/sql/de075_lakehouse_setup.sql"),
+        DatabricksReadinessItem(step=7, name="PySpark Medallion Notebook", status="ready", detail="databricks/notebooks/de075_medallion_pipeline.py"),
+        DatabricksReadinessItem(step=8, name="OAuth / PAT Token in .env", status="ready" if settings.has_databricks_workspace else "pending_workspace", detail="Run databricks auth login or set DATABRICKS_TOKEN"),
+        DatabricksReadinessItem(step=9, name="Deploy Delta Tables Live", status="pending_workspace", detail="Run python3.14.exe databricks/deploy_to_databricks.py"),
     ]
 
     return SystemHealthResponse(
-        overall_status="healthy",
+        overall_status="healthy" if snapshot["schema_passed"] else "degraded",
         uptime_seconds=round(uptime_seconds, 1),
         avg_api_latency_ms=avg_latency_ms,
         data_freshness_minutes=0.2,
         overall_dq_score=snapshot["dq_score"],
-        is_synthetic=snapshot["is_synthetic"],
+        is_synthetic=True,
         ai_engine_mode=engine_mode,
         ai_engine_label=engine_label,
+        databricks_catalog=settings.databricks_catalog,
+        databricks_warehouse=settings.databricks_sql_warehouse_name,
+        databricks_ai_model=settings.databricks_ai_model,
         components=components,
         dq_trend=dq_trend,
         error_logs=snapshot["error_logs"],

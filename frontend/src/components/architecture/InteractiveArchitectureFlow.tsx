@@ -19,19 +19,19 @@ import { StatusBadge } from '../ui/StatusBadge';
 const STAGE_ICONS: Record<string, typeof Database> = {
   source_systems: Server,
   ingestion_layer: Workflow,
-  bronze_validation: FileCheck2,
+  bronze_validation: Database,
+  contract_quarantine: FileCheck2,
   silver_transform: Layers,
-  gold_serving: Database,
-  ai_app_layer: Brain,
+  gold_serving: Brain,
 };
 
 const STAGE_COLORS: Record<string, { bar: string; icon: string }> = {
   source_systems: { bar: 'from-slate-500 to-blue-500', icon: 'bg-slate-100 text-slate-700 border-slate-200' },
   ingestion_layer: { bar: 'from-blue-500 to-cyan-500', icon: 'bg-blue-50 text-blue-600 border-blue-200' },
   bronze_validation: { bar: 'from-amber-500 to-orange-500', icon: 'bg-amber-50 text-amber-700 border-amber-200' },
+  contract_quarantine: { bar: 'from-rose-500 to-orange-500', icon: 'bg-rose-50 text-rose-700 border-rose-200' },
   silver_transform: { bar: 'from-cyan-500 to-teal-500', icon: 'bg-teal-50 text-teal-700 border-teal-200' },
-  gold_serving: { bar: 'from-emerald-500 to-teal-500', icon: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  ai_app_layer: { bar: 'from-violet-500 to-indigo-500', icon: 'bg-violet-50 text-violet-700 border-violet-200' },
+  gold_serving: { bar: 'from-violet-500 to-indigo-500', icon: 'bg-violet-50 text-violet-700 border-violet-200' },
 };
 
 interface InteractiveArchitectureFlowProps {

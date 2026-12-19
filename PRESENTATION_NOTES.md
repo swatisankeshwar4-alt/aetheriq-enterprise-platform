@@ -1,31 +1,21 @@
-# AetherIQ — Judge Presentation Notes & 7-Step Demo Flow
+# DE-075 Presentation Outline & 3-Minute Demo Recording Script
 
-## The 30-Second Hook
-> "Enterprise teams rarely fail from a lack of dashboards—they fail because raw operational data contains silent anomalies, duplicates, and quality drift, while generic AI chatbots hallucinate answers without data provenance. **AetherIQ** unifies a real Medallion Data Engineering pipeline with a Grounded AI Decision Copilot that answers what is happening, why it is happening, what the financial impact is, and exactly what to fix next—with full transparency."
+## Slide Deck Outline (8 Concise Slides)
+1. **Title**: ContractPulse — DE-075: Data Contract Enforcement (Manufacturing Edition 75)
+2. **Business Problem**: Fragmented MES JSON & ERP CSV feeds, silent defects, delayed manual checks, no root-cause separation.
+3. **Architecture**: Dual-format Ingestion → SHA-256 Bronze Raw → YAML Contract Gate & Quarantine → Silver ERP Join + MAD Z-Score → Gold BI + Safe-Action App (Databricks `swati_konnuri`).
+4. **Data Engineering (55%)**: 6 declarative contract checks, idempotent dedup, zero silent data loss, full end-to-end sample record traceability.
+5. **Data Science (15%)**: Robust Modified Z-Score (MAD) + 4-weight Composite Risk (0–100) with real Precision / Recall / F1 / Confusion Matrix & feature attributions.
+6. **Live Fault Injection Demo**: Happy Path → Schema Drift (`temp_celsius`) / Malformed Values (`999.9°C`, negative units) → Automated quarantine + Grounded AI Incident Brief + Safe-Action Approval.
+7. **BI & Business Impact**: Plant OEE, First-Pass Yield, MES↔ERP reconciliation, Value at Risk ($), production line risk leaderboard.
+8. **Limitations & Next Steps**: Synthetic dataset (ready to point to live UC tables in `swati_konnuri`), AI budget capped at \$40 (`system.ai.claude-haiku-5-5`), next step: CI producer-side contract checks.
 
-## 7-Step Live Demonstration Script
+---
 
-1. **Landing Experience & Business Value (0:00 – 0:30)**
-   - Show the **AetherIQ** hero with live animated KPIs and the **Interactive Pipeline Preview**.
-   - Highlight the honest **Synthetic Reference Pack** badge and **Deterministic/LLM Engine** badge.
-
-2. **Interactive Architecture Flow (0:30 – 1:15)**
-   - Navigate to **Architecture Flow** and click through **Bronze & Validation**, **Silver Transform**, and **Gold Serving**.
-   - Show live input/output schemas, sample JSON payloads, latency metrics, and quarantined error isolation.
-   - Click **Run Live Pipeline** to watch the stages pulse and recompute real Parquet outputs.
-
-3. **Data Intelligence & Quality Governance (1:15 – 2:00)**
-   - Open **Data Intelligence** to show the 5 automated DQ rules, weighted DQ score, Medallion lineage chain, and interactive Schema Explorer across `bronze`, `silver`, and `gold` tables.
-
-4. **Engineering Workspace & Quarantine Guard (2:00 – 2:45)**
-   - Open **Engineering Workspace**, trigger a **High-Volume Surge** or **Inject Anomaly** scenario, and expand a run row to inspect stage timings and quarantined malformed records.
-
-5. **Analytics Studio & Drill-Down (2:45 – 3:30)**
-   - Open **Analytics Studio**, filter by workstream/region/status, inspect cost vs error-rate trends, and demonstrate live **Export CSV / Export JSON**.
-
-6. **AI Intelligence Center — Grounded Copilot (3:30 – 4:30)**
-   - Open **AI Intelligence Center**, switch across **Root Cause Analysis**, **Anomaly Explanations**, and **Prioritized Action Plan**, then ask a live natural-language question.
-   - Emphasize the strict 4-part contract: **Observed Facts** -> **Interpretations** -> **P0/P1/P2 Recommendations** -> **Explicit Assumptions**.
-
-7. **System Health & Databricks Readiness (4:30 – 5:00)**
-   - Open **System Health** to show live API latency, data freshness, pipeline error logs, and the **9-Step Databricks Preflight Checklist** ready for production Lakehouse deployment.
+## 3-Minute Demo Video Walkthrough Script
+- **0:00 – 0:25 (Landing & Context)**: Show **ContractPulse** hero, effort split (`55% DE | 15% DS | 15% BI | 15% App`), and `swati_konnuri` catalog readiness.
+- **0:25 – 0:55 (Happy Path & BI)**: Enter **Executive Overview** → highlight Contract Trust Score, `100%` MES↔ERP match, Plant OEE, and Line Risk Leaderboard.
+- **0:55 – 1:30 (Fault Injection & Safe Approval)**: Open **Engineering Workspace** → click **Schema Drift** or **Malformed Values** → **Trigger Pipeline Run** → show violation routed to **Approval Queue** with root-cause tag (`SCHEMA_EVOLUTION` / `SOURCE_DATA_DEFECT`) and click **Dry-Run Test Mode** + **Approve Quarantine & Alert** to record an immutable audit entry.
+- **1:30 – 2:05 (Record Traceability & Contracts)**: Open **Data Intelligence** → show YAML Contract Registry, circular Contract Trust gauge, and click a quarantined `record_id` in the **Sample Record End-to-End Lineage Tracer** to prove zero silent data loss.
+- **2:05 – 2:40 (Explainable ML & Grounded AI)**: Open **AI & ML Risk Center** → show Precision/Recall/F1, Confusion Matrix, 4-component Risk Attribution chart, and submit a question to the **Grounded AI Incident Copilot**.
+- **2:40 – 3:00 (Analytics Export & Databricks Readiness)**: Open **Analytics Studio** (show filter + CSV export) and **System Health** (`swati_konnuri` 9-step readiness checklist + SQL/notebook artifacts).

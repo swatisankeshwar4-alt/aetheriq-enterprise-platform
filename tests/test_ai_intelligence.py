@@ -1,4 +1,4 @@
-"""Unit tests for Grounded AI Context Builder, Intelligence Service, and transparent fallback."""
+"""Unit tests for DE-075 Grounded AI Incident Explainer & Databricks AI Gateway fallback."""
 
 import unittest
 
@@ -7,12 +7,10 @@ from backend.config.settings import Settings
 from backend.data_engineering.store import PlatformDataStore
 
 
-class TestAiIntelligence(unittest.TestCase):
-    def test_deterministic_fallback_is_transparently_labeled_and_grounded(self) -> None:
+class TestDE075AiIntelligence(unittest.TestCase):
+    def test_deterministic_fallback_is_grounded_and_transparent(self) -> None:
         settings = Settings(
-            databricks_host=None,
             databricks_token=None,
-            databricks_serving_endpoint=None,
             openai_api_key=None,
             ai_provider="auto",
         )
@@ -21,21 +19,24 @@ class TestAiIntelligence(unittest.TestCase):
 
         mode, label = service.get_engine_info()
         self.assertEqual(mode, "rule_based_analytical_engine")
-        self.assertNotIn("LLM", label)
         self.assertIn("Rule-Based", label)
 
-        result = service.analyze(
-            snapshot=store.get_snapshot(),
-            question="Why did SLA compliance degrade in recent runs?",
-            analysis_type="copilot_qa",
+        brief = service.build_brief(store.get_snapshot())
+        self.assertGreater(brief.ml_validation.f1_score, 0.7)
+        self.assertEqual(len(brief.top_feature_attributions), 4)
+        self.assertGreaterEqual(len(brief.root_cause_analysis.observed_facts), 4)
+        self.assertGreaterEqual(len(brief.action_plan.recommendations), 3)
+
+    def test_databricks_gateway_mode_selected_when_token_set(self) -> None:
+        settings = Settings(
+            databricks_token="test-token-not-real",
+            databricks_ai_model="system.ai.claude-haiku-5-5",
+            ai_provider="auto",
         )
-        self.assertEqual(result.engine_mode, "rule_based_analytical_engine")
-        self.assertTrue(result.is_synthetic_data)
-        self.assertGreaterEqual(len(result.observed_facts), 4)
-        self.assertGreaterEqual(len(result.interpretations), 1)
-        self.assertGreaterEqual(len(result.recommendations), 3)
-        self.assertGreaterEqual(len(result.assumptions), 1)
-        self.assertIn("estimated_recoverable_cost_usd", result.business_impact)
+        service = IntelligenceService(settings=settings)
+        mode, label = service.get_engine_info()
+        self.assertEqual(mode, "databricks_ai_gateway")
+        self.assertIn("system.ai.claude-haiku-5-5", label)
 
 
 if __name__ == "__main__":

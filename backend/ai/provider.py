@@ -1,23 +1,22 @@
-"""Modular LLM provider resolution with transparent deterministic fallback."""
+"""Modular AI provider resolution supporting Diggibyte Databricks AI Gateway + transparent fallback."""
 
 from __future__ import annotations
 
 import json
 import logging
 from typing import Any
-import httpx
 
 from backend.ai.prompts import SYSTEM_PROMPT, build_user_prompt
 from backend.config.settings import Settings
 
-logger = logging.getLogger("aetheriq.ai.provider")
+logger = logging.getLogger("contractpulse.ai.provider")
 
 
 class AiProviderResolver:
     """Resolves active AI backend in priority order:
-    1. Databricks Model Serving endpoint (if configured)
-    2. OpenAI-compatible LLM (if configured)
-    3. Transparent Rule-Based Analytical Engine (always available)
+    1. Databricks AI Gateway (system.ai.claude-haiku-5-5, budget-safe max_tokens=900)
+    2. OpenAI-compatible LLM (if OPENAI_API_KEY is set)
+    3. Transparent Rule-Based Analytical Engine (deterministic fallback)
     """
 
     def __init__(self, settings: Settings) -> None:
@@ -25,10 +24,10 @@ class AiProviderResolver:
 
     def get_active_engine_info(self) -> tuple[str, str]:
         pref = (self.settings.ai_provider or "auto").lower()
-        if pref in ("auto", "databricks") and self.settings.has_databricks_serving:
+        if pref in ("auto", "databricks") and self.settings.has_databricks_ai_gateway:
             return (
-                "databricks_model_serving",
-                f"Databricks Model Serving ({self.settings.databricks_serving_endpoint})",
+                "databricks_ai_gateway",
+                f"Databricks AI Gateway ({self.settings.databricks_ai_model})",
             )
         if pref in ("auto", "openai") and self.settings.has_openai:
             return ("openai_llm", f"OpenAI LLM ({self.settings.openai_model})")
@@ -43,7 +42,6 @@ class AiProviderResolver:
         analysis_type: str,
         context: dict[str, Any],
     ) -> dict[str, Any] | None:
-        """Attempt structured JSON generation via configured LLM; return None on unconfigured or failure."""
         mode, _ = self.get_active_engine_info()
         if mode == "rule_based_analytical_engine":
             return None
@@ -51,53 +49,45 @@ class AiProviderResolver:
         user_prompt = build_user_prompt(question=question, analysis_type=analysis_type, context=context)
 
         try:
-            if mode == "databricks_model_serving":
-                return self._call_databricks_serving(user_prompt)
+            if mode == "databricks_ai_gateway":
+                return self._call_openai_compatible(
+                    api_key=self.settings.databricks_token or "",
+                    base_url=self.settings.databricks_ai_gateway_url,
+                    model=self.settings.databricks_ai_model,
+                    user_prompt=user_prompt,
+                    max_tokens=900,
+                )
             if mode == "openai_llm":
-                return self._call_openai(user_prompt)
+                return self._call_openai_compatible(
+                    api_key=self.settings.openai_api_key or "",
+                    base_url=self.settings.openai_base_url,
+                    model=self.settings.openai_model,
+                    user_prompt=user_prompt,
+                    max_tokens=900,
+                )
         except Exception as exc:  # noqa: BLE001
-            logger.warning("LLM provider %s failed; falling back to deterministic engine: %s", mode, exc)
+            logger.warning("AI provider %s failed; falling back to deterministic engine: %s", mode, exc)
             return None
         return None
 
-    def _call_databricks_serving(self, user_prompt: str) -> dict[str, Any]:
-        host = self.settings.databricks_host.rstrip("/")
-        url = f"{host}/serving-endpoints/{self.settings.databricks_serving_endpoint}/invocations"
-        headers = {
-            "Authorization": f"Bearer {self.settings.databricks_token}",
-            "Content-Type": "application/json",
-        }
-        payload = {
-            "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt},
-            ],
-            "temperature": 0.1,
-            "max_tokens": 1200,
-        }
-        with httpx.Client(timeout=20.0) as client:
-            resp = client.post(url, headers=headers, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
-
-        raw_text = (
-            data.get("choices", [{}])[0]
-            .get("message", {})
-            .get("content", "")
-        )
-        return _parse_json_payload(raw_text)
-
-    def _call_openai(self, user_prompt: str) -> dict[str, Any]:
+    def _call_openai_compatible(
+        self,
+        api_key: str,
+        base_url: str | None,
+        model: str,
+        user_prompt: str,
+        max_tokens: int = 900,
+    ) -> dict[str, Any]:
         from openai import OpenAI
 
-        client_kwargs: dict[str, Any] = {"api_key": self.settings.openai_api_key}
-        if self.settings.openai_base_url:
-            client_kwargs["base_url"] = self.settings.openai_base_url
-        client = OpenAI(**client_kwargs)
+        kwargs: dict[str, Any] = {"api_key": api_key}
+        if base_url:
+            kwargs["base_url"] = base_url
+        client = OpenAI(**kwargs)
         completion = client.chat.completions.create(
-            model=self.settings.openai_model,
+            model=model,
             temperature=0.1,
-            response_format={"type": "json_object"},
+            max_tokens=max_tokens,
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": user_prompt},
