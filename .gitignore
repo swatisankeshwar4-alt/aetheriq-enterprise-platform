@@ -33,7 +33,7 @@ docs/screenshots/
 scripts/build_*.py
 scripts/generate_deck.py
 scripts/merge_audio.py
-scripts/record_demo_video.py
+scripts/record_*.py
 scripts/package_zip.ps1
 
 .DS_Store
