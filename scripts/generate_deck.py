@@ -23,7 +23,27 @@ EMERALD = RGBColor(0x10, 0xB9, 0x81)
 ROSE = RGBColor(0xE1, 0x1D, 0x48)
 
 DASHBOARD_URL = "https://diggibyte.databricks.com/sql/dashboardsv3/01f1fb6ed5331e6088c4ce32392e3b04?o=7474644116043573"
+LIVE_APP_URL = "https://de075-contractpulse-swati-7474644116043573.aws.databricksapps.com"
 REPO_URL = "https://github.com/swatisankeshwar4-alt/aetheriq-enterprise-platform"
+SCREENSHOTS_DIR = Path(__file__).resolve().parents[1] / "docs" / "screenshots"
+
+
+def add_picture_fit(slide, img_path: Path, box_left: float, box_top: float, box_w: float, box_h: float) -> None:
+    """Place an image centered inside the target box preserving exact aspect ratio."""
+    from PIL import Image
+    with Image.open(img_path) as im:
+        iw, ih = im.size
+    ratio = iw / max(ih, 1)
+    box_ratio = box_w / max(box_h, 0.01)
+    if ratio >= box_ratio:
+        w = box_w
+        h = box_w / ratio
+    else:
+        h = box_h
+        w = box_h * ratio
+    left = box_left + (box_w - w) / 2.0
+    top = box_top + (box_h - h) / 2.0
+    slide.shapes.add_picture(str(img_path), Inches(left), Inches(top), width=Inches(w), height=Inches(h))
 
 
 def set_bg(slide, color: RGBColor) -> None:
@@ -86,7 +106,7 @@ def add_slide_header(slide, eyebrow: str, title: str, page_num: int):
     add_accent_bar(slide, 0, 0, 13.333, BLUE)
     add_text(slide, 0.65, 0.35, 9.0, 0.3, eyebrow.upper(), size=10, color=BLUE, bold=True)
     add_text(slide, 0.65, 0.62, 11.8, 0.55, title, size=26, color=NAVY, bold=True)
-    add_text(slide, 11.8, 0.35, 0.9, 0.3, f"{page_num} / 8", size=10, color=SLATE, bold=True, align=PP_ALIGN.RIGHT)
+    add_text(slide, 11.8, 0.35, 0.9, 0.3, f"{page_num} / 10", size=10, color=SLATE, bold=True, align=PP_ALIGN.RIGHT)
     add_rect(slide, 0.65, 7.05, 12.03, 0.015, fill_color=BORDER, border_color=None, radius=False)
     add_text(slide, 0.65, 7.1, 8.5, 0.25, "ContractPulse • DE-075 Manufacturing Data Contract Enforcement • Diggibyte AI Day", size=9, color=SLATE)
     add_text(slide, 9.8, 7.1, 2.88, 0.25, "Swati Konnuri | swati_konnuri", size=9, color=BLUE, bold=True, align=PP_ALIGN.RIGHT)
@@ -323,14 +343,55 @@ def main() -> None:
         "All 6 lines reconciled at 100.0% MES↔ERP match.",
     ], size=12, color=SLATE)
     add_text(s7, 8.22, 4.8, 4.2, 0.3, "Artifacts Deployed Live:", size=12, color=TEAL, bold=True)
-    add_text(s7, 8.22, 5.1, 4.2, 0.85, "• Lakeview AI/BI Dashboard (Published)\n• Databricks App: de075-contractpulse-swati (ACTIVE)\n• PySpark Notebook in swati_konnuri Workspace", size=10, color=NAVY)
+    add_text(s7, 8.22, 5.1, 4.2, 0.95, "• Lakeflow SDP Pipeline: COMPLETED (de075_pipeline)\n• Lakeflow Job: 652763412711869 (SUCCESS)\n• Lakeview AI/BI Dashboard (Horizontal Filters)\n• Databricks App: de075-contractpulse-swati (ACTIVE)", size=10, color=NAVY)
 
     add_rect(s7, 0.65, 6.22, 12.03, 0.55, fill_color=WHITE, border_color=BORDER)
-    add_text(s7, 0.9, 6.37, 11.5, 0.28, f"GitHub: {REPO_URL}   |   10/10 Automated Tests Passing", size=10, color=BLUE, bold=True)
+    add_text(s7, 0.9, 6.37, 11.5, 0.28, f"GitHub: {REPO_URL}   |   11/11 Automated Tests Passing", size=10, color=BLUE, bold=True)
 
-    # SLIDE 8: ASSUMPTIONS, LIMITATIONS & ROADMAP
-    s8 = prs.slides.add_slide(blank)
-    add_slide_header(s8, "Transparency & Roadmap", "Explicit Assumptions, Current Limitations & Next Steps", 8)
+    # SLIDE 8: LIVE APPLICATION UI SHOWCASE
+    s8_app = prs.slides.add_slide(blank)
+    add_slide_header(s8_app, "Live Product Showcase", "ContractPulse Databricks App — Landing & Executive Overview", 8)
+
+    add_rect(s8_app, 0.65, 1.48, 5.85, 4.65, fill_color=WHITE)
+    add_accent_bar(s8_app, 0.65, 1.48, 5.85, BLUE)
+    add_text(s8_app, 0.9, 1.66, 5.35, 0.3, "1. Product Landing & Effort Breakdown", size=13, color=NAVY, bold=True)
+    landing_img = SCREENSHOTS_DIR / "app_landing.jpg"
+    if landing_img.exists():
+        add_picture_fit(s8_app, landing_img, 0.85, 2.04, 5.45, 3.85)
+
+    add_rect(s8_app, 6.83, 1.48, 5.85, 4.65, fill_color=WHITE)
+    add_accent_bar(s8_app, 6.83, 1.48, 5.85, TEAL)
+    add_text(s8_app, 7.08, 1.66, 5.35, 0.3, "2. Executive Overview — Live KPIs, OEE & Risk Leaderboard", size=13, color=NAVY, bold=True)
+    overview_img = SCREENSHOTS_DIR / "app_executive_overview.jpg"
+    if overview_img.exists():
+        add_picture_fit(s8_app, overview_img, 7.03, 2.04, 5.45, 3.85)
+
+    add_rect(s8_app, 0.65, 6.28, 12.03, 0.52, fill_color=WHITE, border_color=BORDER)
+    add_text(s8_app, 0.9, 6.42, 11.5, 0.25, f"Live Databricks App: {LIVE_APP_URL}", size=10, color=BLUE, bold=True)
+
+    # SLIDE 9: LIVE DATABRICKS AI/BI DASHBOARD SHOWCASE
+    s9_bi = prs.slides.add_slide(blank)
+    add_slide_header(s9_bi, "Live BI Dashboard", "Color-Graded Databricks AI/BI Dashboard (Lakeview)", 9)
+
+    add_rect(s9_bi, 0.65, 1.42, 12.03, 4.68, fill_color=WHITE)
+    add_accent_bar(s9_bi, 0.65, 1.42, 12.03, VIOLET)
+    bi_img = SCREENSHOTS_DIR / "databricks_lakeview_bi.png"
+    if bi_img.exists():
+        add_picture_fit(s9_bi, bi_img, 0.85, 1.62, 11.63, 4.32)
+
+    bi_pills = [
+        (0.65, BLUE, "Horizontal Inline Filters", "Plant • Production Line • Event Date"),
+        (4.78, TEAL, "Multi-Site & Risk Visuals", "OEE Area • Risk Donut • ML Risk Bars"),
+        (8.91, EMERALD, "Live swati_konnuri Delta", "Gold KPIs • Quarantine • Recon"),
+    ]
+    for x, col, head, sub in bi_pills:
+        add_rect(s9_bi, x, 6.2, 3.77, 0.68, fill_color=WHITE, border_color=col)
+        add_text(s9_bi, x + 0.18, 6.28, 3.4, 0.24, head, size=11, color=col, bold=True)
+        add_text(s9_bi, x + 0.18, 6.53, 3.4, 0.22, sub, size=9.5, color=SLATE)
+
+    # SLIDE 10: ASSUMPTIONS, LIMITATIONS & ROADMAP
+    s10 = prs.slides.add_slide(blank)
+    add_slide_header(s10, "Transparency & Roadmap", "Explicit Assumptions, Current Limitations & Next Steps", 10)
     cols_s8 = [
         (0.65, BLUE, "Explicit Assumptions", [
             "100% synthetic MES JSON & ERP CSV data — zero confidential production data.",
@@ -345,18 +406,22 @@ def main() -> None:
         ]),
         (8.91, EMERALD, "Production Roadmap", [
             "Shift YAML contract validation left into producer CI/CD pipelines.",
-            "Stream MES events via Auto Loader / Lakeflow Spark Declarative Pipelines.",
+            "Expand live Lakeflow SDP pipeline with Kafka/Event Hubs MES streaming.",
             "Connect Slack/Teams webhooks to Safe-Action Approval Queue notifications.",
         ]),
     ]
     for x, col, head, bullets in cols_s8:
-        add_rect(s8, x, 1.55, 3.77, 4.95, fill_color=WHITE)
-        add_accent_bar(s8, x, 1.55, 3.77, col)
-        add_text(s8, x + 0.28, 1.85, 3.2, 0.45, head, size=18, color=NAVY, bold=True)
-        add_bullets(s8, x + 0.28, 2.5, 3.2, 3.7, bullets, size=13, color=SLATE)
+        add_rect(s10, x, 1.55, 3.77, 4.95, fill_color=WHITE)
+        add_accent_bar(s10, x, 1.55, 3.77, col)
+        add_text(s10, x + 0.28, 1.85, 3.2, 0.45, head, size=18, color=NAVY, bold=True)
+        add_bullets(s10, x + 0.28, 2.5, 3.2, 3.7, bullets, size=13, color=SLATE)
 
     out_path = Path(__file__).resolve().parents[1] / "DE075_ContractPulse_Presentation.pptx"
-    prs.save(str(out_path))
+    try:
+        prs.save(str(out_path))
+    except PermissionError:
+        out_path = Path(__file__).resolve().parents[1] / "DE075_ContractPulse_Presentation_Updated.pptx"
+        prs.save(str(out_path))
     print(f"Generated presentation: {out_path} ({len(prs.slides)} slides)")
 
 
